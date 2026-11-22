@@ -10,7 +10,7 @@ Done:
 - Vite + TypeScript + three.js project. `src/main.ts` renders an empty sky-blue scene that resizes with the window.
 - Capacitor 8 installed with `@capacitor/android` and `@capacitor/ios`. `capacitor.config.ts` sets app id, name, and `webDir: dist`.
 - CLAUDE.md with project context and working rules.
-- `npm run build` passes.
+- `npm run build` passes. Local toolchain: Node 26 LTS, npm 11, lockfile v3 (upgraded 2026-11-22). MCP servers and Playwright/WebGL smoke test verified on Windows.
 - AI tooling: 53 third-party skills in `.claude/skills/`, Playwright + threejs-devtools MCP servers in `.mcp.json`, `@playwright/test` dev dependency. See CLAUDE.md "AI tooling". Research notes: project file `research/ai-tooling-and-libraries.md`.
 
 Not done (on purpose):

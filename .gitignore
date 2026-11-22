@@ -33,3 +33,6 @@ ios/DerivedData
 .playwright-mcp/
 test-results/
 playwright-report/
+
+# Claude Code personal settings
+.claude/settings.local.json
