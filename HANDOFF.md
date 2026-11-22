@@ -11,17 +11,20 @@ Done:
 - Capacitor 8 installed with `@capacitor/android` and `@capacitor/ios`. `capacitor.config.ts` sets app id, name, and `webDir: dist`.
 - CLAUDE.md with project context and working rules.
 - `npm run build` passes.
+- AI tooling: 53 third-party skills in `.claude/skills/`, Playwright + threejs-devtools MCP servers in `.mcp.json`, `@playwright/test` dev dependency. See CLAUDE.md "AI tooling". Research notes: project file `research/ai-tooling-and-libraries.md`.
 
 Not done (on purpose):
 - Native platform folders. Run `npx cap add android` on the PC when ready (needs Android Studio installed to open it). Run `npx cap add ios` when the cloud Mac build is set up.
 - Location service, ship, water, islands, camera, HUD. Waiting on the gameplay pitch.
-- Playwright playtest harness.
+- Playwright playtest harness (the dependency is installed, no tests yet).
 - Supabase / multiplayer.
 
 ## Open questions
 
 - **Gameplay pitch.** Zach will provide it. Everything below depends on it.
 - **App id.** `com.aerothopter.pirategame` is a placeholder. It can't change after the first store upload, so confirm it before then.
+- **Background GPS.** Zach wants GPS while the app is closed eventually. Needs a dedicated background plugin (the official one is foreground only), "Always" location permission on iOS, a foreground service plus a Play Console background location declaration on Android. Keep the location service swappable so this is a new source, not a rewrite.
+- **MCP servers on Windows.** `.mcp.json` uses plain `npx`. If Claude Code on the PC fails to start them, wrap as `"command": "cmd", "args": ["/c", "npx", ...]`.
 - **iOS build service.** Codemagic is the likely choice; not set up.
 
 ## Suggested next steps (after the pitch)
