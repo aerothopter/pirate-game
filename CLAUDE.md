@@ -10,7 +10,7 @@ A 3D geolocation mobile game in the spirit of Pokemon Go, with a pirate theme. T
 - **Art:** cartoony, Wind Waker-like toon shading. On screen at once: the ship, an island or two, and water. Nothing else. Keep scenes small.
 - **Scope now:** offline single player. Later: async online multiplayer (likely Supabase). No backend code until then.
 - **Business:** no ads, no in-app purchases. Do not add SDKs for either.
-- **Design:** `docs/design.md` is the living design doc; `docs/prototype-plan.md` is the build plan. Don't add gameplay systems that aren't in them.
+- **Design:** `docs/design.md` is the living design doc; `docs/prototype-plan.md` is the build plan. Don't build gameplay systems that aren't in them. Do suggest systems or mechanics that seem to fit; Zach approves each one before it goes into the design doc.
 - **Age rating:** Teen / 12+ (avoids COPPA rules for kid-directed location apps); content stays family friendly.
 
 ## Stack
