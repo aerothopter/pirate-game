@@ -5,6 +5,13 @@ import { createLocationService } from './location/location-service.ts';
 export const locationService = createLocationService();
 locationService.start();
 
+// shortcut: plain readout until the step 2 debug overlay replaces it.
+const coords = document.createElement('div');
+coords.id = 'coords';
+coords.style.cssText = 'position:fixed;right:8px;bottom:44px;padding:4px 8px;font:12px monospace;color:#fff;background:#0008;border-radius:4px';
+document.body.append(coords);
+locationService.subscribe((f) => (coords.textContent = `${f.lat.toFixed(6)}, ${f.lon.toFixed(6)} ±${Math.round(f.accuracy)} m`));
+
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 document.body.appendChild(renderer.domElement);
