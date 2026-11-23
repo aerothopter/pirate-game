@@ -1,7 +1,7 @@
 // Dev-only route preview (prototype-plan.md step 5 adds compass legs and the tolerance slider).
 import { loadMap } from './map/map.ts';
 import { buildGraph } from './routing/graph.ts';
-import { planJourney, type Journey, type Tier } from './routing/journey.ts';
+import { planJourney, TREASURE_CLEARANCE, type Journey, type Tier } from './routing/journey.ts';
 
 const map = await loadMap();
 const g = buildGraph(map);
@@ -30,6 +30,7 @@ function show(tier: Tier) {
   svg.setAttribute('viewBox', `${x0} ${y0} ${Math.max(...xs) + 200 - x0} ${Math.max(...ys) + 200 - y0}`);
   const [sx, sy] = pt(j.start).split(','), [tx, ty] = pt(j.spot).split(',');
   svg.innerHTML = `${base}<polyline points="${j.path.map(pt).join(' ')}" stroke="#c0392b" stroke-width="5" fill="none" stroke-linejoin="round"/>
+    <circle cx="${tx}" cy="${ty}" r="${TREASURE_CLEARANCE}" fill="#f1c40f33" stroke="#b7950b" stroke-dasharray="6 6"/>
     <circle cx="${sx}" cy="${sy}" r="12" fill="#2471a3"/>
     <text x="${tx}" y="${ty}" font-size="48" text-anchor="middle" dominant-baseline="central" fill="#b7950b" font-weight="bold">X</text>`;
 }

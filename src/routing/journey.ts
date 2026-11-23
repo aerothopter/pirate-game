@@ -11,6 +11,7 @@ const T_MIN = 0.35, T_MAX = 0.7; // treasure straight-line distance, × L
 const WAYPOINT_RADIUS = 0.4; // × L around the start-treasure midpoint
 const WAYPOINTS: Record<Tier, number> = { short: 1, medium: 2, long: 3 };
 const MAX_REPEAT = 0.2; // max fraction of the route walked twice
+export const TREASURE_CLEARANCE = 50; // m; the route may come this close to the treasure only on its final approach
 const WAYPOINT_TRIES = 50;
 const TREASURE_TRIES = 30;
 const FALLBACK_TRIES = 100;
@@ -46,6 +47,25 @@ export function repeatFraction(g: Graph, path: number[]) {
     seen.add(key);
   }
   return rep / (pathLength(g, path) || 1);
+}
+
+/** Distance from point p to segment a-b (graph nodes). */
+function segDist(g: Graph, p: number, a: number, b: number) {
+  const dx = g.x[b] - g.x[a], dy = g.y[b] - g.y[a];
+  const t = Math.max(0, Math.min(1, ((g.x[p] - g.x[a]) * dx + (g.y[p] - g.y[a]) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(g.x[a] + t * dx - g.x[p], g.y[a] + t * dy - g.y[p]);
+}
+
+/**
+ * True if the route passes within TREASURE_CLEARANCE of its end before the final approach,
+ * i.e. once it first comes that close it must stay that close to the end (no shortcut past the treasure).
+ */
+export function passesTreasureEarly(g: Graph, path: number[], clearance = TREASURE_CLEARANCE) {
+  const spot = path[path.length - 1];
+  let k = 1;
+  while (k < path.length && segDist(g, spot, path[k - 1], path[k]) > clearance) k++;
+  for (let i = k; i < path.length; i++) if (dist(g, path[i], spot) > clearance) return true;
+  return false;
 }
 
 /**
@@ -102,7 +122,7 @@ export function planJourney(
         else ok = false;
         if (ok && pathLength(g, path) > (1 + BAND) * L) ok = false; // already too long
       }
-      if (ok && inBand(pathLength(g, path)) && repeatFraction(g, path) <= MAX_REPEAT) return make(spot, island, path);
+      if (ok && inBand(pathLength(g, path)) && repeatFraction(g, path) <= MAX_REPEAT && !passesTreasureEarly(g, path)) return make(spot, island, path);
     }
   }
 
@@ -110,7 +130,7 @@ export function planJourney(
   for (let t = 0; t < FALLBACK_TRIES; t++) {
     const { spot, island } = chooseT();
     const path = astar(g, S, spot);
-    if (path && inBand(pathLength(g, path))) return make(spot, island, path);
+    if (path && inBand(pathLength(g, path)) && !passesTreasureEarly(g, path)) return make(spot, island, path);
   }
   return null;
 }

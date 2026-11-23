@@ -70,7 +70,7 @@ Both kinds sit on the walkable street graph, so the player can always reach the 
 
 All offline, on the device. No Google Maps or OSM API calls at runtime. Full algorithm in [prototype-plan.md](prototype-plan.md#routing-and-directions).
 
-- The route follows real walkable streets and paths, but **wanders like a treasure map**: it passes through random waypoints and may double back a bit, instead of taking the shortest path.
+- The route follows real walkable streets and paths, but **wanders like a treasure map**: it passes through random waypoints and may double back a bit, instead of taking the shortest path. It never comes within **50 m** of the treasure before the final approach, so a player can't stumble past the treasure partway through the walk.
 - The route is turned into **compass legs**: "Walk 300 paces northeast." A leg stays one straight line as long as the street never strays more than a **tunable tolerance (start at 15 m)** from it; past that, the leg splits in two. Curvy streets therefore become two or three legs.
 - We trust the player not to cut through private property or climb buildings; the directions are a guide, not a fence.
 - **8-point compass** (N, NE, E...) and **1 pace = 0.75 m**, rounded to 10 paces **[default]**.

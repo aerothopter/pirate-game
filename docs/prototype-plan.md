@@ -50,7 +50,7 @@ Inputs: player position, tier (5 / 10 / 15 min). Target route length L = minutes
 2. Candidate treasure spots T: island spot nodes and plain nodes (underwater) whose straight-line distance from S is between 0.35 L and 0.7 L, leaving room to wander. Pick island or underwater 50/50 when an island qualifies; never the last spot used.
 3. Pick waypoints: 1 for short, 2 for medium, 3 for long, each a random node within 0.4 L of the S-T midpoint.
 4. Route = A*(S, W1) + A*(W1, W2) + ... + A*(Wk, T), A* with straight-line heuristic and a binary heap.
-5. Accept if the length is in band and at most 20% of it walks the same street twice ("double back a bit", not ping-pong). Otherwise retry with new waypoints (up to 50), then a new T. Last resort: the plain shortest path to a T whose path length is in band.
+5. Accept if the length is in band and at most 20% of it walks the same street twice ("double back a bit", not ping-pong), and it never comes within 50 m of T before the final approach (once inside 50 m it stays inside to the end; `TREASURE_CLEARANCE`). Otherwise retry with new waypoints (up to 50), then a new T. Last resort: the plain shortest path to a T whose path length is in band.
 
 ### Compass legs
 

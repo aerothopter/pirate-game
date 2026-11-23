@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import type { HomeMap } from '../../src/map/map.ts';
 import { astar, buildGraph, pathLength } from '../../src/routing/graph.ts';
-import { planJourney, repeatFraction, TIERS, type Journey, type Tier } from '../../src/routing/journey.ts';
+import { passesTreasureEarly, planJourney, repeatFraction, TIERS, type Journey, type Tier } from '../../src/routing/journey.ts';
 
 // 31×31 street grid, 20 m blocks, origin at the centre.
 const nodes: [number, number][] = [];
@@ -36,6 +36,15 @@ test('repeatFraction counts walking a street twice', () => {
   assert.equal(repeatFraction(g, [0, 1, 2, 1]), 1 / 3);
 });
 
+test('passesTreasureEarly: only the final approach may come within 50 m', () => {
+  // Treasure at node 3 (x=200). Straight approach is fine; a detour past it first is not.
+  const g = buildGraph({ nodes: [[0, 0], [100, 0], [180, 0], [200, 0], [230, 100], [400, 0]], edges: [] });
+  assert.equal(passesTreasureEarly(g, [0, 1, 2, 3]), false);
+  assert.equal(passesTreasureEarly(g, [0, 2, 5, 4, 3]), true); // node 2 is 20 m away, then leaves
+  assert.equal(passesTreasureEarly(g, [0, 5, 3]), true); // segment 0-5 runs straight over it
+  assert.equal(passesTreasureEarly(g, [4, 3]), false);
+});
+
 const inBand = (j: Journey, tier: Tier) => {
   const L = TIERS[tier] * 60 * 1.3;
   assert.ok(Math.abs(j.length - L) <= 0.15 * L, `${tier} length ${j.length.toFixed(0)} vs ${L}`);
@@ -48,6 +57,7 @@ test('grid: journeys land in the length band and repeat little', () => {
       assert.ok(j && typeof j === 'object', `${tier} seed ${seed}`);
       inBand(j, tier);
       assert.ok(repeatFraction(grid, j.path) <= 0.2);
+      assert.ok(!passesTreasureEarly(grid, j.path));
       assert.equal(j.path[0], j.start);
       assert.equal(j.path.at(-1), j.spot);
     }
@@ -66,6 +76,7 @@ test('baked map: journeys from home land in band, deterministic per seed, avoid 
       const j = planJourney(home, map.islands, { x: 0, y: 0 }, tier, seed) as Journey;
       assert.ok(j && typeof j === 'object', `${tier} seed ${seed}`);
       inBand(j, tier);
+      assert.ok(!passesTreasureEarly(home, j.path), `${tier} seed ${seed} passes the treasure early`);
       assert.deepEqual(planJourney(home, map.islands, { x: 0, y: 0 }, tier, seed), j);
       const again = planJourney(home, map.islands, { x: 0, y: 0 }, tier, seed, j.spot) as Journey;
       assert.notEqual(again.spot, j.spot);
