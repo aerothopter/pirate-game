@@ -2,9 +2,9 @@
 
 Current state of the project, for whoever (human or AI) picks it up next. Update at the end of every session.
 
-## Status (2026-11-22)
+## Status (2026-11-23)
 
-Scaffold only. No gameplay.
+Pitch landed. Design doc and prototype plan written: `docs/design.md`, `docs/prototype-plan.md`. No gameplay code yet.
 
 Done:
 - Vite + TypeScript + three.js project. `src/main.ts` renders an empty sky-blue scene that resizes with the window.
@@ -15,21 +15,18 @@ Done:
 
 Not done (on purpose):
 - Native platform folders. Run `npx cap add android` on the PC when ready (needs Android Studio installed to open it). Run `npx cap add ios` when the cloud Mac build is set up.
-- Location service, ship, water, islands, camera, HUD. Waiting on the gameplay pitch.
+- Location service, ship, water, islands, camera, HUD. Next, per the prototype plan.
 - Playwright playtest harness (the dependency is installed, no tests yet).
 - Supabase / multiplayer.
 
 ## Open questions
 
-- **Gameplay pitch.** Zach will provide it. Everything below depends on it.
+- **Design defaults.** `docs/design.md` marks the choices Claude made with [default] (treasure amounts, reputation, give-up floor, crash logging, compass points, pace length). Zach to confirm or overrule; see its Open questions.
 - **App id.** `com.aerothopter.pirategame` is a placeholder. It can't change after the first store upload, so confirm it before then.
 - **Background GPS.** Zach wants GPS while the app is closed eventually. Needs a dedicated background plugin (the official one is foreground only), "Always" location permission on iOS, a foreground service plus a Play Console background location declaration on Android. Keep the location service swappable so this is a new source, not a rewrite.
 - **MCP servers on Windows.** `.mcp.json` uses plain `npx`. If Claude Code on the PC fails to start them, wrap as `"command": "cmd", "args": ["/c", "npx", ...]`.
 - **iOS build service.** Codemagic is the likely choice; not set up.
 
-## Suggested next steps (after the pitch)
+## Next steps
 
-1. Location service with real, browser, and mock sources (see CLAUDE.md rule 1).
-2. Playwright screenshot test with mocked geolocation.
-3. Toon water + ship + one island, moving with the mock location.
-4. `npx cap add android` and a first emulator run.
+Follow `docs/prototype-plan.md`, starting with PR 1 (location service). Zach: install Android Studio before PR 7.

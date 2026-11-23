@@ -1,0 +1,167 @@
+# Pirate Game: Design Doc
+
+The living design doc. Source: Zach's pitch form (2026-11-23) plus his follow-up answers; where they differ, the answers win. Update this file when a decision changes. Defaults Claude picked are marked **[default]** and are open for Zach to overrule.
+
+The prototype build plan is in [prototype-plan.md](prototype-plan.md).
+
+## 1. Pitch
+
+**Working title:** "Pirate Game" (placeholder).
+
+**Elevator pitch:** You are a pirate who sails the seas searching for treasure by travelling around the real world.
+
+You open the app, pick a short, medium or long walk, and get a treasure map: pirate-style directions like "walk 300 paces north, then 200 paces west". On screen your real position is a little ship sailing a toon ocean, and real places near you show up as islands. Follow the directions, and when you get close the treasure glows. Tap dig and haul up a chest of gold. Later, gold buys cosmetics and upgrades, stashed gold earns interest on your home island, and other players' stashes and islands share the same sea.
+
+**Audience:** family friendly and casual; the point is more walks and exploration. **Store rating: Teen / 12+** (keeps us out of COPPA's rules for location apps aimed at kids, while the content stays family friendly).
+
+**Like:** Pokemon Go (location, procedural content), Wind Waker (look, adventure, boat upgrades, salvage), geocaching (finding real places, leaving treasure for others), King of Thieves (defending a stash, multiplayer), Sea of Thieves (procedural missions, treasure for cosmetics). Visual references also: Oceanhorn, Phantom Hourglass, Spirit Tracks, Cat Quest 3.
+
+**Not:** a map app (it's a location-aware game); violent (cartoony and lighthearted only).
+
+## 2. Pillars
+
+Every feature must serve these.
+
+1. **Every walk is worthwhile,** even if the player never reaches the treasure.
+2. **Lean into the pirate fantasy** on the high seas.
+3. **Engaging but simple during a hunt,** so the player looks up from the phone and enjoys the walk.
+4. **PvP is optional:** as much or as little as the player wants.
+5. **No dark patterns:** no IAPs, premium currencies, FOMO or pay-to-win.
+
+## 3. Core loop (prototype)
+
+1. Open the app. The ship floats at the player's real position.
+2. Pick a journey: **short, medium or long** (5 / 10 / 15 minutes one way, so 10 / 20 / 30 minutes round trip; the walk home is self-guided and may be shorter).
+3. The game picks a treasure spot and generates a wandering route to it, then turns the route into pirate directions (compass legs in paces).
+4. The player pockets the phone and walks, checking the **map view** (directions) or the **sea view** (ship) now and then.
+5. Within **150 m** the treasure's island comes into view. Within **50 m** the treasure glows: a column of golden light into the sky (and a haptic buzz).
+6. Within **10 m** the dig succeeds: a chest pops up with gold, reputation, and the name of the pirate who buried it ("You dug up 8,000 gold from Redbeard's Stash!").
+7. **Give up** at any time: the player digs where they stand and gets a smaller chest (see 5.4).
+
+Endless; no win state. Long-term hooks are upgrades and cosmetics (Later).
+
+## 4. Real world to game world
+
+### 4.1 Position and scale
+
+- The ship sits at the player's real position, 1:1. **1 world unit = 1 real meter [default]**, in a flat local frame (east/north meters) centred on the baked map's origin. At 3 km the flat-earth error is negligible.
+- The ship faces the direction the player walks (bearing between GPS fixes once they've moved a few meters).
+- **Islands appear within 150 m** of the player and fade out beyond it. All distances in this doc are tunable constants in one file.
+- After moving, the ship teleports to wherever the player is now. No location history is stored.
+
+### 4.2 Islands
+
+- Islands are real places: POIs from OpenStreetMap (parks, playgrounds, landmarks, etc.).
+- Where POIs are dense, keep at most one island per ~250 m cell, preferring the "best" POI type [default]. Where POIs are sparse (most of Zach's neighbourhood has one), add **fill islands** at random walkable spots, seeded so the same street always gets the same island, aiming for one island every 2 to 5 minutes of walking.
+- Island placement runs **ahead of time**, not on the device, so it can later be shared by all players. For the prototype it runs once on Zach's area and ships in the app (see 6).
+- Island looks are procedural from a seed (shape, height, colour, a tree or two). Cosmetic only; nothing to do on an island.
+- When the player stands inside an island's footprint, the ship is drawn "docked" at the island's edge.
+
+### 4.3 Treasure spots
+
+Treasure is buried either:
+
+- **at an island** (POI or fill island): the spot is the walkable point nearest the island, or
+- **under the water** (like Wind Waker's sunken treasure): a random walkable spot with no island, shown as a glow rising from the sea.
+
+Both kinds sit on the walkable street graph, so the player can always reach the dig radius. Split: **50% island, 50% underwater** when an island fits the walk length, else underwater **[default]**. Never the same spot twice in a row.
+
+### 4.4 Directions (the hard part)
+
+All offline, on the device. No Google Maps or OSM API calls at runtime. Full algorithm in [prototype-plan.md](prototype-plan.md#routing-and-directions).
+
+- The route follows real walkable streets and paths, but **wanders like a treasure map**: it passes through random waypoints and may double back a bit, instead of taking the shortest path.
+- The route is turned into **compass legs**: "Walk 300 paces northeast." A leg stays one straight line as long as the street never strays more than a **tunable tolerance (start at 15 m)** from it; past that, the leg splits in two. Curvy streets therefore become two or three legs.
+- We trust the player not to cut through private property or climb buildings; the directions are a guide, not a fence.
+- **8-point compass** (N, NE, E...) and **1 pace = 0.75 m**, rounded to 10 paces **[default]**.
+- Riddles ("follow the ghost ship until the sun rises") and hand-drawn map fragments are Later.
+
+### 4.5 GPS quality and edge cases
+
+- **Bad signal:** the ship follows as best it can. Above **30 m** reported accuracy a "weak signal" flag shows; above **50 m** the game pauses and digging is disabled **[default]**.
+- **Indoors:** fine if the signal is good.
+- **Outside the baked area** (prototype only): "Uncharted waters" message; journeys can't start.
+- **Driving speed, spoofing, safety warnings:** not handled now.
+- **App open only:** the prototype tracks location only while the app is open and on screen. Background tracking and the "you're close" push notification are Later.
+
+## 5. Systems
+
+### 5.1 Currencies
+
+- **Gold:** from treasure (later also interest). Spent on cosmetics and upgrades (Later).
+- **Reputation:** from treasure. Nothing spends it; later it feeds leaderboards.
+
+### 5.2 Treasure amounts [default]
+
+The pitch's upgrade pacing (1st upgrade = 1 short walk; 2nd = 2 short or 1 medium; 3rd = 2 medium or 1 long; 4th = 2 long) means each tier is worth double the one before. So:
+
+| Journey | Route length | Base gold | Reputation |
+|---|---|---|---|
+| Short | ~400 m (5 min) | 1,000 | 1 |
+| Medium | ~800 m (10 min) | 2,000 | 2 |
+| Long | ~1,200 m (15 min) | 4,000 | 4 |
+
+Each chest rolls ×0.8 to ×1.2 of base gold. Later upgrade costs would go 1,000, 2,000, 4,000, 8,000, 16,000... Route length assumes 1.3 m/s walking pace, ±15%.
+
+### 5.3 Digging
+
+- Dig button always shows. Dig works within **10 m** of the treasure spot (tunable; phone GPS is typically 3 to 10 m outdoors, so this may need loosening after a real walk).
+- Too far, or no journey: "Nothing here but sand, matey." No hot/cold hints (Later upgrade).
+- Success: haptic, chest popup with gold, reputation and a generated pirate name (built from historical-pirate-style parts: "Redbeard's Stash", "Calico Anne's Hoard").
+
+### 5.4 Giving up (the only failure)
+
+You may take a wrong turn and never find the way back, so giving up must still pay (pillar 1).
+
+- **Progress** = 1 − (straight-line distance to treasure now ÷ straight-line distance at the start), clamped to 0..1. Example: started 1 km away, now 0.3 km away, progress 70%.
+- The player digs where they stand and gets a smaller chest from the sea floor worth a random **progress/2 to progress** of the full chest (35% to 70% in the example).
+- **[default]** Progress counts as at least 20%, so even a walk that went the wrong way pays 10 to 20%. Consolation chests give **no reputation**, so reputation means "found it".
+
+### 5.5 Save data
+
+Persists between sessions: gold, reputation. (Later: cosmetics, upgrades, unused consumables.) An active journey also persists so a restart doesn't lose it. No location history. Local only until multiplayer.
+
+### 5.6 Crash diagnosis [default]
+
+No third-party SDK in the prototype. Instead: a global error and unhandled-promise handler writes errors (with stack, time and game state) to a small on-device log, viewable and copyable from the debug overlay. With the phone on USB, Chrome's `chrome://inspect` shows the live console with source maps, and Android Studio's Logcat catches native crashes. Revisit Sentry (or similar) when there are testers besides Zach.
+
+## 6. Data and tech notes
+
+- **Map data:** OpenStreetMap streets, paths and POIs for **3 km around 32.7678, -117.093**, baked by a dev-time script into a compact file in the app. OSM data is ODbL, so the app shows "© OpenStreetMap contributors" in its credits.
+- **Location:** one location service with swappable sources (CLAUDE.md rule 1): Capacitor Geolocation on device, browser geolocation in dev, and a mock source for desk play and tests (WASD/arrow keys with a walking-speed slider; scripted paths for Playwright).
+- **Dev build extras:** debug overlay with FPS, coordinates, GPS accuracy, speed, teleport buttons, error log. A dev-only route preview that draws the street graph, the route and its compass legs, for tuning the tolerance.
+- **Tests:** unit tests for logic (distances, routing, legs, rewards) and Playwright screenshot tests with mocked location. CI on GitHub Actions is Later.
+- **Performance:** 30 fps on a 2024 mid-range Android phone (render loop capped at 30 fps to save battery). Pixel ratio capped at 2. Test device: Pixel 11, Android 17. Later battery target: 30 minutes of screen-off walking uses under 5%.
+- **Look:** Wind Waker-like toon shading. Prototype art: CC0 packs (Kenney, Quaternius) for the ship; islands are procedural meshes. Portrait only. No sound.
+- **Haptics:** on treasure glow and dig.
+
+## 7. HUD (prototype)
+
+- **Sea view:** gold and reputation, small compass, map button, dig button, give-up button (during a journey).
+- **Map view:** the directions list and a ship button back to the sea view.
+- **Between journeys:** short / medium / long buttons.
+- Camera: third person, orbiting the ship with touch drag, limited pinch zoom.
+
+## 8. Later (not in the prototype)
+
+Kept so the prototype doesn't paint us into a corner.
+
+- **Journey:** riddle directions, hand-drawn map fragments, hot/cold hints, background GPS with a push notification near the treasure, journey stats (distance, time).
+- **Dig and reward feel:** crane from the ship (Wind Waker style), chest-opening animation, sails furling when standing still.
+- **Home island:** placed by the player, shared with everyone; stash gold for daily interest; earnings chart (day/week/month/year).
+- **Spending:** cosmetics (sails, costumes, base), ship upgrades (dig radius, dowsing rod), base upgrades (interest, better missions), consumables.
+- **Pirate avatar:** chibi on deck, full model on a profile screen.
+- **World:** procedural biomes, mid-journey encounters (sea monsters, ships to plunder, floating cargo), day/night tied to local time, random weather, the "exploring" icon over islands.
+- **Camera:** compass/gyro rotation when standing still; telescope upgrade with first-person AR-style view.
+- **Menus:** pirate, ship, base, journey stats, settings.
+- **Accessibility:** colorblind modes, UI scaling.
+- **Multiplayer (Supabase likely):** shared islands and stashes, other players' treasure, raids, traps and barriers, gold and reputation leaderboards, guilds, messages, seeing nearby players' ships with an "ahoy".
+- **Platform:** iOS builds (cloud Mac), store accounts, privacy policy (Claude drafts), crash reporting SDK, GitHub Actions CI, server-side island placement beyond Zach's area, anti-spoofing, driving-speed handling.
+- Sound and music.
+
+## 9. Open questions
+
+- Is 10 m dig radius workable with real phone GPS? Decide after the first real walk.
+- Is the 20% progress floor on giving up right, or should a walk that went the wrong way pay nothing?
+- Do 8 compass points read well on curvy streets, or do we need 16?
+- Final app id before any store upload (placeholder `com.aerothopter.pirategame`).

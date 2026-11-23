@@ -10,7 +10,8 @@ A 3D geolocation mobile game in the spirit of Pokemon Go, with a pirate theme. T
 - **Art:** cartoony, Wind Waker-like toon shading. On screen at once: the ship, an island or two, and water. Nothing else. Keep scenes small.
 - **Scope now:** offline single player. Later: async online multiplayer (likely Supabase). No backend code until then.
 - **Business:** no ads, no in-app purchases. Do not add SDKs for either.
-- **Gameplay pitch:** _TBD, Zach will provide it. Do not invent gameplay systems before it lands._
+- **Design:** `docs/design.md` is the living design doc; `docs/prototype-plan.md` is the build plan. Don't build gameplay systems that aren't in them. Do suggest systems or mechanics that seem to fit; Zach approves each one before it goes into the design doc.
+- **Age rating:** Teen / 12+ (avoids COPPA rules for kid-directed location apps); content stays family friendly.
 
 ## Stack
 
@@ -45,8 +46,8 @@ A 3D geolocation mobile game in the spirit of Pokemon Go, with a pirate theme. T
 
 1. **All location data goes through one location service.** Game code never calls `navigator.geolocation` or a Capacitor Geolocation plugin directly. The service has swappable sources: real GPS on device, browser geolocation in dev, and a mock/scripted source for tests and desk playtesting. This is what makes headless testing and emulator testing possible.
 2. **Playtest with Playwright screenshots.** Verify visual changes by running the dev server, driving it with Playwright (the MCP server or a `@playwright/test` script) with mocked geolocation, and looking at screenshots. Use the mock location source, not real GPS. Use `threejs-devtools` to check scene state and performance rather than guessing from pixels.
-3. **Keep it mobile-first.** Cap pixel ratio at 2, keep draw calls and polycount low, test at phone viewport sizes. Battery and heat matter for a game that runs while walking.
-4. **Small, reviewable changes.** Zach reviews the code; keep PRs focused on one thing.
+3. **Keep it mobile-first.** Target 30 fps on a 2024 mid-range Android phone (Zach tests on a Pixel 11). Cap pixel ratio at 2, keep draw calls and polycount low, test at phone viewport sizes. Battery and heat matter for a game that runs while walking.
+4. **Small, reviewable changes.** Keep PRs focused on one thing. Claude may push branches and open PRs without asking, then tells Zach a PR is waiting; Zach reviews and merges.
 5. **Update HANDOFF.md** at the end of each working session: what changed, what's next, open questions.
 
 ## How Zach works
@@ -60,6 +61,7 @@ A 3D geolocation mobile game in the spirit of Pokemon Go, with a pirate theme. T
 ## Layout
 
 ```
+docs/                 design doc and prototype plan
 index.html            entry page (fullscreen canvas)
 src/main.ts           renderer setup, empty scene
 public/               static assets copied as-is
