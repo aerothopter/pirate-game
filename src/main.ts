@@ -2,15 +2,17 @@ import { installErrorLog } from './debug/error-log.ts';
 import * as THREE from 'three';
 import { createLocationService } from './location/location-service.ts';
 import { createOverlay } from './debug/overlay.ts';
+import { loadMap } from './map/map.ts';
 
 installErrorLog();
 
 // Empty scene only. Gameplay is not started yet; see HANDOFF.md.
 export const locationService = createLocationService();
 locationService.start();
+export const homeMap = loadMap();
 
 // shortcut: overlay ships in every build during the prototype (crash logs matter on the phone); gate it before a store release.
-const overlayFrame = createOverlay(locationService);
+const overlayFrame = createOverlay(locationService, homeMap);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
