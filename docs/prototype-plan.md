@@ -2,7 +2,7 @@
 
 How we build the prototype described in [design.md](design.md). One small PR per step; Zach reviews and merges each.
 
-**The question it answers:** does the game give a reason, and a sense of fun and adventure, to take a 5 to 15 minute walk?
+**The question it answers:** does the game give a reason, and a sense of fun and adventure, to take a 10 to 30 minute walk?
 
 **Done when:** Zach picks short, medium or long, gets pirate directions, walks them around his neighbourhood, reaches the spot, digs up generated treasure, and his gold goes up.
 
@@ -30,7 +30,7 @@ New dependencies, in total: `@capacitor/geolocation`, `@capacitor/haptics`, `@ca
 
 ## Routing and directions
 
-The part Zach flagged as the biggest technical risk. Short answer: yes, we can do it ourselves, offline. Google and OSM routers are sophisticated because they cover continents, traffic and turn costs. Our walks are under 1.5 km inside a 3 km disc, so the whole street network fits in memory and a textbook shortest-path search (A*) answers in milliseconds. The only network call is a one-time download when Claude bakes the map, never in the app.
+The part Zach flagged as the biggest technical risk. Short answer: yes, we can do it ourselves, offline. Google and OSM routers are sophisticated because they cover continents, traffic and turn costs. Our walks are under 2.7 km inside a 3 km disc, so the whole street network fits in memory and a textbook shortest-path search (A*) answers in milliseconds. The only network call is a one-time download when Claude bakes the map, never in the app.
 
 ### Bake (dev time, `scripts/bake-map.ts`)
 
@@ -44,13 +44,13 @@ The part Zach flagged as the biggest technical risk. Short answer: yes, we can d
 
 ### Route (on device)
 
-Inputs: player position, tier (5 / 10 / 15 min). Target route length L = minutes × 60 × 1.3 m/s (about 400 / 800 / 1,200 m), accepted within ±15%. Everything runs on a seeded RNG stored with the journey, so a route is reproducible in tests and after a restart.
+Inputs: player position, tier (10 / 20 / 30 min). Target route length L = minutes × 60 × 1.3 m/s (about 780 / 1,560 / 2,340 m), accepted within ±15%. Everything runs on a seeded RNG stored with the journey, so a route is reproducible in tests and after a restart.
 
 1. Snap the player to the nearest graph node S (within 50 m, else "Uncharted waters").
 2. Candidate treasure spots T: island spot nodes and plain nodes (underwater) whose straight-line distance from S is between 0.35 L and 0.7 L, leaving room to wander. Pick island or underwater 50/50 when an island qualifies; never the last spot used.
 3. Pick waypoints: 1 for short, 2 for medium, 3 for long, each a random node within 0.4 L of the S-T midpoint.
 4. Route = A*(S, W1) + A*(W1, W2) + ... + A*(Wk, T), A* with straight-line heuristic and a binary heap.
-5. Accept if the length is in band and at most 20% of it walks the same street twice ("double back a bit", not ping-pong), and it never comes within 50 m of T before the final approach (once inside 50 m it stays inside to the end; `TREASURE_CLEARANCE`). Otherwise retry with new waypoints (up to 50), then a new T. Last resort: the plain shortest path to a T whose path length is in band.
+5. Accept if the length is in band, it never doubles back (no U-turn at any node, and any stretch of already-walked edges is under 100 m; crossing itself at an intersection is fine; `MAX_REUSE`), and it never comes within 50 m of T before the final approach (once inside 50 m it stays inside to the end; `TREASURE_CLEARANCE`). Otherwise retry with new waypoints (up to 50), then a new T. Last resort: the plain shortest path to a T whose path length is in band.
 
 ### Compass legs
 

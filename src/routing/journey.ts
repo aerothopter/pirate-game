@@ -2,7 +2,7 @@ import type { Island } from '../map/map.ts';
 import { astar, dist, nearestNode, pathLength, type Graph } from './graph.ts';
 
 // Routing constants (prototype-plan.md "Route").
-export const TIERS = { short: 5, medium: 10, long: 15 } as const; // minutes
+export const TIERS = { short: 10, medium: 20, long: 30 } as const; // minutes
 export type Tier = keyof typeof TIERS;
 const WALK_SPEED = 1.3; // m/s
 const BAND = 0.15; // accepted length ± fraction
@@ -10,7 +10,7 @@ const SNAP = 50; // m, max player-to-graph distance
 const T_MIN = 0.35, T_MAX = 0.7; // treasure straight-line distance, × L
 const WAYPOINT_RADIUS = 0.4; // × L around the start-treasure midpoint
 const WAYPOINTS: Record<Tier, number> = { short: 1, medium: 2, long: 3 };
-const MAX_REPEAT = 0.2; // max fraction of the route walked twice
+export const MAX_REUSE = 100; // m; longest stretch of street the route may walk a second time, and only after looping away
 export const TREASURE_CLEARANCE = 50; // m; the route may come this close to the treasure only on its final approach
 const WAYPOINT_TRIES = 50;
 const TREASURE_TRIES = 30;
@@ -36,17 +36,22 @@ export function mulberry32(seed: number) {
   };
 }
 
-/** Fraction of the route's length that walks an edge already walked. */
-export function repeatFraction(g: Graph, path: number[]) {
+/**
+ * True if the route turns back on itself: an immediate U-turn anywhere, or re-walking
+ * a stretch of street of MAX_REUSE or more. Crossing itself at an intersection is fine.
+ */
+export function doublesBack(g: Graph, path: number[], maxReuse = MAX_REUSE) {
   const seen = new Set<string>();
-  let rep = 0;
+  let run = 0; // length of the current stretch of already-walked edges
   for (let i = 1; i < path.length; i++) {
     const a = path[i - 1], b = path[i];
+    if (i > 1 && b === path[i - 2]) return true;
     const key = a < b ? `${a},${b}` : `${b},${a}`;
-    if (seen.has(key)) rep += dist(g, a, b);
+    run = seen.has(key) ? run + dist(g, a, b) : 0;
+    if (run >= maxReuse) return true;
     seen.add(key);
   }
-  return rep / (pathLength(g, path) || 1);
+  return false;
 }
 
 /** Distance from point p to segment a-b (graph nodes). */
@@ -111,7 +116,7 @@ export function planJourney(
     const { spot, island } = chooseT();
     const mx = (g.x[S] + g.x[spot]) / 2, my = (g.y[S] + g.y[spot]) / 2;
     const near: number[] = [];
-    for (let n = 0; n < g.x.length; n++) if (Math.hypot(g.x[n] - mx, g.y[n] - my) <= WAYPOINT_RADIUS * L) near.push(n);
+    for (let n = 0; n < g.x.length; n++) if (g.adj[n].length >= 6 && Math.hypot(g.x[n] - mx, g.y[n] - my) <= WAYPOINT_RADIUS * L) near.push(n); // intersections only (3+ streets), so there's a fresh way onward
     for (let w = 0; w < WAYPOINT_TRIES; w++) {
       const stops = [S, ...Array.from({ length: WAYPOINTS[tier] }, () => pick(near)), spot];
       const path = [S];
@@ -122,7 +127,7 @@ export function planJourney(
         else ok = false;
         if (ok && pathLength(g, path) > (1 + BAND) * L) ok = false; // already too long
       }
-      if (ok && inBand(pathLength(g, path)) && repeatFraction(g, path) <= MAX_REPEAT && !passesTreasureEarly(g, path)) return make(spot, island, path);
+      if (ok && inBand(pathLength(g, path)) && !doublesBack(g, path) && !passesTreasureEarly(g, path)) return make(spot, island, path);
     }
   }
 
@@ -130,7 +135,7 @@ export function planJourney(
   for (let t = 0; t < FALLBACK_TRIES; t++) {
     const { spot, island } = chooseT();
     const path = astar(g, S, spot);
-    if (path && inBand(pathLength(g, path)) && !passesTreasureEarly(g, path)) return make(spot, island, path);
+    if (path && inBand(pathLength(g, path)) && !doublesBack(g, path) && !passesTreasureEarly(g, path)) return make(spot, island, path);
   }
   return null;
 }

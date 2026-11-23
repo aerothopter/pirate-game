@@ -31,7 +31,7 @@ Every feature must serve these.
 ## 3. Core loop (prototype)
 
 1. Open the app. The ship floats at the player's real position.
-2. Pick a journey: **short, medium or long** (5 / 10 / 15 minutes one way, so 10 / 20 / 30 minutes round trip; the walk home is self-guided and may be shorter).
+2. Pick a journey: **short, medium or long** (10 / 20 / 30 minutes one way, so 20 / 40 / 60 minutes round trip; the walk home is self-guided and may be shorter).
 3. The game picks a treasure spot and generates a wandering route to it, then turns the route into pirate directions (compass legs in paces).
 4. The player pockets the phone and walks, checking the **map view** (directions) or the **sea view** (ship) now and then.
 5. Within **150 m** the treasure's island comes into view. Within **50 m** the treasure glows: a column of golden light into the sky (and a haptic buzz).
@@ -70,7 +70,7 @@ Both kinds sit on the walkable street graph, so the player can always reach the 
 
 All offline, on the device. No Google Maps or OSM API calls at runtime. Full algorithm in [prototype-plan.md](prototype-plan.md#routing-and-directions).
 
-- The route follows real walkable streets and paths, but **wanders like a treasure map**: it passes through random waypoints and may double back a bit, instead of taking the shortest path. It never comes within **50 m** of the treasure before the final approach, so a player can't stumble past the treasure partway through the walk.
+- The route follows real walkable streets and paths, but **wanders like a treasure map**: it passes through random waypoints and may loop around and cross itself at intersections, instead of taking the shortest path. It never turns around to walk back the way it came: no U-turns, and it may only re-walk a short stretch of street (under **100 m**) after it has looped away first. It never comes within **50 m** of the treasure before the final approach, so a player can't stumble past the treasure partway through the walk.
 - The route is turned into **compass legs**: "Walk 300 paces northeast." A leg stays one straight line as long as the street never strays more than a **tunable tolerance (start at 15 m)** from it; past that, the leg splits in two. Curvy streets therefore become two or three legs.
 - We trust the player not to cut through private property or climb buildings; the directions are a guide, not a fence.
 - **8-point compass** (N, NE, E...) and **1 pace = 0.75 m**, rounded to 10 paces **[default]**.
@@ -97,9 +97,9 @@ The pitch's upgrade pacing (1st upgrade = 1 short walk; 2nd = 2 short or 1 mediu
 
 | Journey | Route length | Base gold | Reputation |
 |---|---|---|---|
-| Short | ~400 m (5 min) | 1,000 | 1 |
-| Medium | ~800 m (10 min) | 2,000 | 2 |
-| Long | ~1,200 m (15 min) | 4,000 | 4 |
+| Short | ~800 m (10 min) | 1,000 | 1 |
+| Medium | ~1,550 m (20 min) | 2,000 | 2 |
+| Long | ~2,350 m (30 min) | 4,000 | 4 |
 
 Each chest rolls ×0.8 to ×1.2 of base gold. Later upgrade costs would go 1,000, 2,000, 4,000, 8,000, 16,000... Route length assumes 1.3 m/s walking pace, ±15%.
 
