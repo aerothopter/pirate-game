@@ -48,6 +48,7 @@ A 3D geolocation mobile game in the spirit of Pokemon Go, with a pirate theme. T
 2. **Playtest with Playwright screenshots.** Verify visual changes by running the dev server, driving it with Playwright (the MCP server or a `@playwright/test` script) with mocked geolocation, and looking at screenshots. Use the mock location source, not real GPS. Use `threejs-devtools` to check scene state and performance rather than guessing from pixels.
 3. **Keep it mobile-first.** Target 30 fps on a 2024 mid-range Android phone (Zach tests on a Pixel 11). Cap pixel ratio at 2, keep draw calls and polycount low, test at phone viewport sizes. Battery and heat matter for a game that runs while walking.
 4. **Small, reviewable changes.** Keep PRs focused on one thing. Claude may push branches and open PRs without asking, then tells Zach a PR is waiting; Zach reviews and merges.
+6. **No squash merges.** Merge PRs with a standard merge commit, so commit IDs on the branch stay the same in main. Build the next PR on top of the same branch (merge main into it if needed); never reset or force-push a branch Zach may have pulled.
 5. **Update HANDOFF.md** at the end of each working session: what changed, what's next, open questions.
 
 ## How Zach works
