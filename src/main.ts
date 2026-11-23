@@ -1,6 +1,10 @@
 import * as THREE from 'three';
+import { createLocationService } from './location/location-service.ts';
 
 // Empty scene only. Gameplay is not started yet; see HANDOFF.md.
+export const locationService = createLocationService();
+locationService.start();
+
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 document.body.appendChild(renderer.domElement);
