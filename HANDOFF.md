@@ -4,7 +4,7 @@ Current state of the project, for whoever (human or AI) picks it up next. Update
 
 ## Status (2026-11-23)
 
-Pitch landed. Design doc and prototype plan written: `docs/design.md`, `docs/prototype-plan.md`. Prototype PR 1 (location service) is up for review.
+Pitch landed. Design doc and prototype plan written: `docs/design.md`, `docs/prototype-plan.md`. Prototype steps 1 (location service) merged; step 2 (debug overlay and error log) is up for review.
 
 Done:
 - Vite + TypeScript + three.js project. `src/main.ts` renders an empty sky-blue scene that resizes with the window.
@@ -15,11 +15,13 @@ Done:
 
 - Location service (`src/location/`): `LocationService` with device (Capacitor Geolocation), browser and mock sources; `geo.ts` lat/lon to local meters helpers. Dev builds use the mock by default (WASD/arrows, speed slider bottom left, starts at 32.7678, -117.093); add `?gps` to the URL to use browser geolocation (Chrome DevTools Sensors). Playwright can drive the mock via `window.__mock.walk([...])` / `setPosition()`.
 - Unit tests: `npm test` (Node's built-in `node:test`, files in `tests/unit/`).
+- Debug overlay (`src/debug/overlay.ts`), lower right: FPS, coordinates, accuracy, speed, teleport buttons (mock only), and an error count that opens the error log (Copy / Clear). Ships in every build for now, including the phone build; gate it before a store release.
+- Error log (`src/debug/error-log.ts`): global `error` and `unhandledrejection` handlers keep the last 50 errors in localStorage, so they survive a crash and restart.
+- Playwright tests: `npm run e2e` (config in `playwright.config.ts`, specs in `tests/e2e/`, Pixel 7 viewport, starts the dev server itself).
 
 Not done (on purpose):
 - Native platform folders. Run `npx cap add android` on the PC when ready (needs Android Studio installed to open it). Run `npx cap add ios` when the cloud Mac build is set up.
 - Ship, water, islands, camera, HUD. Next, per the prototype plan.
-- Playwright playtest harness (the dependency is installed, no tests yet).
 - Supabase / multiplayer.
 
 ## Open questions
@@ -32,4 +34,4 @@ Not done (on purpose):
 
 ## Next steps
 
-Follow `docs/prototype-plan.md`: next is PR 2 (debug overlay and error log). Zach: install Android Studio before PR 7.
+Follow `docs/prototype-plan.md`: next is PR 3 (map bake). Zach: install Android Studio before PR 7.
