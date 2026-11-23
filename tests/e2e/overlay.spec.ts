@@ -4,6 +4,7 @@ test('overlay shows mock coordinates and teleports', async ({ page }) => {
   await page.goto('/');
   const overlay = page.locator('#debug-overlay');
   await expect(overlay).toContainText('32.767800, -117.093000');
+  await expect(overlay).toContainText(/map \d+ nodes, \d+ islands/);
   await overlay.getByText('N100').click();
   await expect(overlay).toContainText('32.768699'); // 100 m north
 });

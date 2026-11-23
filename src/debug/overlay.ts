@@ -1,12 +1,13 @@
 import { distance, toLatLon } from '../location/geo.ts';
 import type { LocationService } from '../location/location-service.ts';
 import { DEFAULT_MOCK_POSITION, MockSource } from '../location/mock-source.ts';
+import type { HomeMap } from '../map/map.ts';
 import { clearLog, onLogChange, readLog } from './error-log.ts';
 
 const css = 'position:fixed;padding:4px 8px;font:12px monospace;color:#fff;background:#000a;border-radius:4px';
 
 /** Debug overlay: FPS, position, accuracy, speed, mock teleports, error log. Call the returned function once per rendered frame. */
-export function createOverlay(loc: LocationService): () => void {
+export function createOverlay(loc: LocationService, map: Promise<HomeMap>): () => void {
   const panel = document.createElement('div');
   panel.id = 'debug-overlay';
   panel.style.cssText = `${css};right:8px;bottom:44px;text-align:right`;
@@ -50,6 +51,12 @@ export function createOverlay(loc: LocationService): () => void {
   document.body.append(panel, logPanel);
   renderLog();
 
+  let mapInfo = 'map loading';
+  map.then(
+    (m) => (mapInfo = `map ${m.nodes.length} nodes, ${m.islands.length} islands\n${m.attribution}`),
+    () => (mapInfo = 'map failed'),
+  );
+
   let speed = 0;
   let prev = loc.last;
   loc.subscribe((f) => {
@@ -72,6 +79,7 @@ export function createOverlay(loc: LocationService): () => void {
       `${fps.toFixed(0)} fps`,
       f ? `${f.lat.toFixed(6)}, ${f.lon.toFixed(6)}` : 'no fix',
       f ? `±${Math.round(f.accuracy)} m  ${moving.toFixed(1)} m/s` : '',
+      mapInfo,
     ].join('\n');
   };
 }

@@ -4,7 +4,7 @@ Current state of the project, for whoever (human or AI) picks it up next. Update
 
 ## Status (2026-11-23)
 
-Pitch landed. Design doc and prototype plan written: `docs/design.md`, `docs/prototype-plan.md`. Prototype steps 1 (location service) merged; step 2 (debug overlay and error log) is up for review.
+Pitch landed. Design doc and prototype plan written: `docs/design.md`, `docs/prototype-plan.md`. Prototype steps 1 and 2 merged; step 3 (map bake) is up for review.
 
 Done:
 - Vite + TypeScript + three.js project. `src/main.ts` renders an empty sky-blue scene that resizes with the window.
@@ -17,6 +17,7 @@ Done:
 - Unit tests: `npm test` (Node's built-in `node:test`, files in `tests/unit/`).
 - Debug overlay (`src/debug/overlay.ts`), lower right: FPS, coordinates, accuracy, speed, teleport buttons (mock only), and an error count that opens the error log (Copy / Clear). Ships in every build for now, including the phone build; gate it before a store release.
 - Error log (`src/debug/error-log.ts`): global `error` and `unhandledrejection` handlers keep the last 50 errors in localStorage, so they survive a crash and restart.
+- Map bake: `node scripts/bake-map.ts` queries Overpass once and writes `public/map/home.json` (committed, ~0.5 MB): walkable graph (largest connected piece only) and islands, coordinates in meters around 32.7678, -117.093. `src/map/map.ts` loads it on start; the overlay shows node/island counts and the OSM attribution. overpass-api.de resets connections from Claude's cloud sessions; there use `OVERPASS_URL=https://overpass.openstreetmap.fr/api/interpreter`.
 - Playwright tests: `npm run e2e` (config in `playwright.config.ts`, specs in `tests/e2e/`, Pixel 7 viewport, starts the dev server itself).
 
 Not done (on purpose):
@@ -34,4 +35,4 @@ Not done (on purpose):
 
 ## Next steps
 
-Follow `docs/prototype-plan.md`: next is PR 3 (map bake). Zach: install Android Studio before PR 7.
+Follow `docs/prototype-plan.md`: next is PR 4 (routing). Zach: install Android Studio before PR 7.
