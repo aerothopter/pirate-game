@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { directionsText, routeLegs } from '../../src/routing/directions.ts';
+import { addLandmarks, directionsText, routeLegs } from '../../src/routing/directions.ts';
 
 test('a straight street is one leg', () => {
   const pts = Array.from({ length: 11 }, (_, i) => ({ x: i * 30, y: i * 30 + (i % 2) * 3 })); // ~424 m NE, slight wobble
@@ -39,4 +39,34 @@ test('waypoints snap to a nearby intersection', () => {
   assert.equal(routeLegs(pts, 5, junction)[0].to, 19);
   assert.equal(routeLegs(pts, 5, junction, 5)[0].to, 20); // out of snap range: stays at the corner
   assert.equal(routeLegs(pts, 5)[0].to, 20); // no intersection info: no snapping
+});
+
+test('landmarks read as "until you see" or "At ..., turn"', () => {
+  const legs = routeLegs([{ x: 0, y: 0 }, { x: 0, y: 300 }, { x: 300, y: 300 }, { x: 300, y: 0 }, { x: 0, y: 0 }]);
+  legs[0].landmark = ['the jagged rocks', 'the jagged rocks'];
+  legs[1].landmark = ['a pod of dolphins', 'the dolphins'];
+  assert.deepEqual(directionsText(legs), [
+    'Walk 400 paces north, until you see the jagged rocks.',
+    'Then 400 paces east.',
+    'At the dolphins, turn south for 400 paces.',
+    'Head west, 400 paces, and X marks the spot.',
+  ]);
+});
+
+test('addLandmarks: seeded, never on the treasure leg, no repeats', () => {
+  const pts = Array.from({ length: 30 }, (_, i) => ({ x: (i % 2) * 100, y: i * 100 })); // zigzag, many legs
+  const a = addLandmarks(routeLegs(pts), 7).map((l) => l.landmark?.[0]);
+  assert.deepEqual(addLandmarks(routeLegs(pts), 7).map((l) => l.landmark?.[0]), a);
+  assert.equal(a.at(-1), undefined);
+  const used = a.filter(Boolean);
+  assert.ok(used.length > 0);
+  assert.equal(new Set(used).size, used.length);
+});
+
+test('16-point compass', () => {
+  const leg = (x: number, y: number, n: 8 | 16) => routeLegs([{ x: 0, y: 0 }, { x, y }], 15, undefined, 25, n)[0].dir;
+  assert.equal(leg(100, 240, 16), 'north-northeast');
+  assert.equal(leg(100, 240, 8), 'northeast');
+  assert.equal(leg(-240, -100, 16), 'west-southwest');
+  assert.equal(leg(0, -100, 16), 'south');
 });

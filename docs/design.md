@@ -73,7 +73,9 @@ All offline, on the device. No Google Maps or OSM API calls at runtime. Full alg
 - The route follows real walkable streets and paths, but **wanders like a treasure map**: it passes through random waypoints and may loop around and cross itself at intersections, instead of taking the shortest path. It never turns around to walk back the way it came: no U-turns, and it may only re-walk a short stretch of street (under **100 m**) after it has looped away first. It never comes within **50 m** of the treasure before the final approach, so a player can't stumble past the treasure partway through the walk.
 - The route is turned into **compass legs**: "Walk 300 paces northeast." A leg stays one straight line as long as the street never strays more than a **tunable tolerance (start at 15 m)** from it; past that, the leg splits in two. Curvy streets therefore become two or three legs.
 - We trust the player not to cut through private property or climb buildings; the directions are a guide, not a fence.
-- **8-point compass** (N, NE, E...) and **1 pace = 0.75 m**, rounded to 10 paces **[default]**.
+- Each leg starts at a **waypoint**. A waypoint within **25 m** (tunable) of a street intersection on the route snaps to it, since intersections are where people take their bearings.
+- **Sea landmarks** mark some waypoints (about half, seeded per journey, never repeated in one journey): jagged rocks, a pod of dolphins, a whirlpool, the eagle's nest in the dead tree, a shipwreck, a sea arch, and so on. The directions use them: "Walk 170 paces east, until you see the eagle's nest in the dead tree." or "At the jagged rocks, turn south for 490 paces." For now they are text only; the sea view can show them at the waypoint later.
+- **8-point compass** (N, NE, E...) and **1 pace = 0.75 m**, rounded to 10 paces **[default]**. A 16-point compass is a switch in the route preview, to compare.
 - Riddles ("follow the ghost ship until the sun rises") and hand-drawn map fragments are Later.
 
 ### 4.5 GPS quality and edge cases

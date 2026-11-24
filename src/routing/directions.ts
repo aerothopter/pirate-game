@@ -1,9 +1,16 @@
 // Route → pirate compass directions (prototype-plan.md "Compass legs").
+import { mulberry32 } from './journey.ts';
+
 export const TOLERANCE = 15; // m; a leg is straight while every route point stays this close to it
 export const PACE = 0.75; // m per pace
 export const MIN_LEG = 20; // m; shorter legs merge into the next one
 export const SNAP = 25; // m; a waypoint (leg boundary) moves to the nearest intersection on the route within this distance
-export const COMPASS = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
+export const LANDMARK_CHANCE = 0.5; // chance each waypoint gets a landmark
+export const COMPASS_POINTS: 8 | 16 = 8;
+const COMPASS_16 = [
+  'north', 'north-northeast', 'northeast', 'east-northeast', 'east', 'east-southeast', 'southeast', 'south-southeast',
+  'south', 'south-southwest', 'southwest', 'west-southwest', 'west', 'west-northwest', 'northwest', 'north-northwest',
+];
 
 export interface Point { x: number; y: number }
 export interface Leg {
@@ -14,6 +21,8 @@ export interface Leg {
   /** Length along the route, m. */
   length: number;
   paces: number;
+  /** Sea landmark at this leg's end waypoint: [as first seen, when referred back to]. */
+  landmark?: [string, string];
 }
 
 const segDist = (p: Point, a: Point, b: Point) => {
@@ -22,13 +31,13 @@ const segDist = (p: Point, a: Point, b: Point) => {
   return Math.hypot(a.x + t * dx - p.x, a.y + t * dy - p.y);
 };
 
-const compass = (a: Point, b: Point) => {
+const compass = (a: Point, b: Point, n: 8 | 16) => {
   const deg = (Math.atan2(b.x - a.x, b.y - a.y) * 180) / Math.PI; // clockwise from north
-  return COMPASS[(Math.round(deg / 45) + 8) % 8];
+  return COMPASS_16[((Math.round((deg * n) / 360) + n) % n) * (16 / n)];
 };
 
 /** `junction[i]` marks route points that are street intersections (waypoints snap to them). */
-export function routeLegs(pts: Point[], tolerance = TOLERANCE, junction?: boolean[], snap = SNAP): Leg[] {
+export function routeLegs(pts: Point[], tolerance = TOLERANCE, junction?: boolean[], snap = SNAP, points = COMPASS_POINTS): Leg[] {
   const along = [0];
   for (let i = 1; i < pts.length; i++) along.push(along[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
 
@@ -65,7 +74,7 @@ export function routeLegs(pts: Point[], tolerance = TOLERANCE, junction?: boolea
     else if (k < spans.length - 1) spans.splice(k, 2, [spans[k][0], spans[k + 1][1]]);
     else spans.splice(k - 1, 2, [spans[k - 1][0], spans[k][1]]);
   }
-  const dirOf = ([a, b]: [number, number]) => compass(pts[a], pts[b]);
+  const dirOf = ([a, b]: [number, number]) => compass(pts[a], pts[b], points);
   spans = spans.reduce<[number, number][]>((out, s) => {
     const prev = out[out.length - 1];
     if (prev && dirOf(prev) === dirOf(s)) prev[1] = s[1];
@@ -82,16 +91,48 @@ export function routeLegs(pts: Point[], tolerance = TOLERANCE, junction?: boolea
   }));
 }
 
+// Sea landmarks the directions point at mid-journey: [as first seen, when referred back to].
+export const LANDMARKS: [string, string][] = [
+  ['the jagged rocks', 'the jagged rocks'],
+  ['a pod of dolphins', 'the dolphins'],
+  ['a whirlpool', 'the whirlpool'],
+  ["the eagle's nest in the dead tree", "the eagle's nest"],
+  ['an old shipwreck', 'the shipwreck'],
+  ['a stone sea arch', 'the sea arch'],
+  ['a sleeping sea turtle', 'the sea turtle'],
+  ['a bobbing barrel', 'the barrel'],
+  ['a kelp forest', 'the kelp forest'],
+  ['a red buoy', 'the red buoy'],
+  ['a sandbar', 'the sandbar'],
+  ['a lone stone pillar', 'the stone pillar'],
+];
+
+/** Gives some waypoints (leg ends, never the treasure) a landmark, seeded and never repeated in a journey. */
+export function addLandmarks(legs: Leg[], seed: number): Leg[] {
+  const rand = mulberry32(seed);
+  const pool = [...LANDMARKS];
+  for (const l of legs.slice(0, -1)) if (pool.length && rand() < LANDMARK_CHANCE) l.landmark = pool.splice(Math.floor(rand() * pool.length), 1)[0];
+  return legs;
+}
+
 const TEMPLATES = [
   (p: number, d: string) => `Then ${p} paces ${d}.`,
   (p: number, d: string) => `Bear ${d} for ${p} paces.`,
   (p: number, d: string) => `Head ${d}, ${p} paces.`,
 ];
 
-/** One line per leg; the last ends "...and X marks the spot." */
+/**
+ * One line per leg; the last ends "...and X marks the spot." A landmark at a waypoint reads either
+ * "..., until you see <landmark>." on the leg reaching it, or "At <landmark>, turn <dir> for N paces." on the next leg.
+ */
 export function directionsText(legs: Leg[]): string[] {
   return legs.map((l, i) => {
-    const line = i === 0 ? `Walk ${l.paces} paces ${l.dir}.` : TEMPLATES[(i - 1) % TEMPLATES.length](l.paces, l.dir);
+    const prev = legs[i - 1]?.landmark;
+    let line =
+      prev && i % 2 === 0 ? `At ${prev[1]}, turn ${l.dir} for ${l.paces} paces.`
+      : i === 0 ? `Walk ${l.paces} paces ${l.dir}.`
+      : TEMPLATES[(i - 1) % TEMPLATES.length](l.paces, l.dir);
+    if (l.landmark && i % 2 === 0 && i < legs.length - 1) line = `${line.slice(0, -1)}, until you see ${l.landmark[0]}.`;
     return i === legs.length - 1 ? `${line.slice(0, -1)}, and X marks the spot.` : line;
   });
 }
