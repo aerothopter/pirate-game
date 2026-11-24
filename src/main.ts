@@ -26,7 +26,7 @@ if (import.meta.env.DEV) (window as unknown as { __sea: unknown }).__sea = { ...
 
 // Render at most 30 fps (battery and heat while walking).
 const shipChannel = import.meta.env.DEV ? new BroadcastChannel('ship') : undefined; // preview.html draws the live ship from this
-if (shipChannel) new BroadcastChannel('journey').onmessage = (e) => sea.setLandmarks(e.data); // preview.html sends its journey's landmarks
+if (shipChannel) new BroadcastChannel('journey').onmessage = (e) => sea.setJourney(e.data); // preview.html sends its journey's landmarks and treasure
 const FRAME = 1000 / 30;
 let last = 0;
 renderer.setAnimationLoop((now) => {
