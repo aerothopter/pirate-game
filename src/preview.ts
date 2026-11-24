@@ -10,6 +10,7 @@ const svg = document.getElementById('map')!;
 const info = document.getElementById('info')!;
 const dirs = document.getElementById('dirs')!;
 const tol = document.getElementById('tol') as HTMLInputElement;
+const snap = document.getElementById('snap') as HTMLInputElement;
 const pt = (n: number) => `${g.x[n]},${-g.y[n]}`; // SVG y points down; north up
 
 const streets = map.edges.map(([a, b]) => `M${pt(a)}L${pt(b)}`).join('');
@@ -39,9 +40,11 @@ function show(tier: Tier) {
 function draw() {
   const j = current;
   document.getElementById('tolv')!.textContent = `${tol.value} m`;
+  document.getElementById('snapv')!.textContent = `${snap.value} m`;
   if (!j) return;
   const pts = j.path.map((n) => ({ x: g.x[n], y: g.y[n] }));
-  const legs = routeLegs(pts, Number(tol.value));
+  const junction = j.path.map((n) => g.adj[n].length >= 6); // 3+ streets meet
+  const legs = routeLegs(pts, Number(tol.value), junction, Number(snap.value));
   dirs.innerHTML = directionsText(legs).map((t) => `<li>${t}</li>`).join('');
   const legLines = legs
     .map((l, i) => {
@@ -56,5 +59,5 @@ function draw() {
     <circle cx="${sx}" cy="${sy}" r="12" fill="#2471a3"/>${legLines}
     <text x="${tx}" y="${ty}" font-size="48" text-anchor="middle" dominant-baseline="central" fill="#b7950b" font-weight="bold">X</text>`;
 }
-tol.oninput = draw;
+tol.oninput = snap.oninput = draw;
 for (const b of document.querySelectorAll<HTMLButtonElement>('button')) b.onclick = () => show(b.dataset.tier as Tier);

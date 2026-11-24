@@ -31,3 +31,12 @@ test('directions text: first, middle templates, last marks the spot', () => {
   const legs = routeLegs([{ x: 0, y: 0 }, { x: 0, y: 300 }, { x: 300, y: 300 }, { x: 300, y: 0 }]);
   assert.deepEqual(directionsText(legs), ['Walk 400 paces north.', 'Then 400 paces east.', 'Bear south for 400 paces, and X marks the spot.']);
 });
+
+test('waypoints snap to a nearby intersection', () => {
+  // 200 m north then 200 m east, points every 10 m; the corner (index 20) is not an intersection, (0,190) is.
+  const pts = [...Array.from({ length: 21 }, (_, i) => ({ x: 0, y: i * 10 })), ...Array.from({ length: 20 }, (_, i) => ({ x: (i + 1) * 10, y: 200 }))];
+  const junction = pts.map((_, i) => i === 19);
+  assert.equal(routeLegs(pts, 5, junction)[0].to, 19);
+  assert.equal(routeLegs(pts, 5, junction, 5)[0].to, 20); // out of snap range: stays at the corner
+  assert.equal(routeLegs(pts, 5)[0].to, 20); // no intersection info: no snapping
+});

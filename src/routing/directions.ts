@@ -2,6 +2,7 @@
 export const TOLERANCE = 15; // m; a leg is straight while every route point stays this close to it
 export const PACE = 0.75; // m per pace
 export const MIN_LEG = 20; // m; shorter legs merge into the next one
+export const SNAP = 25; // m; a waypoint (leg boundary) moves to the nearest intersection on the route within this distance
 export const COMPASS = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
 
 export interface Point { x: number; y: number }
@@ -26,7 +27,8 @@ const compass = (a: Point, b: Point) => {
   return COMPASS[(Math.round(deg / 45) + 8) % 8];
 };
 
-export function routeLegs(pts: Point[], tolerance = TOLERANCE): Leg[] {
+/** `junction[i]` marks route points that are street intersections (waypoints snap to them). */
+export function routeLegs(pts: Point[], tolerance = TOLERANCE, junction?: boolean[], snap = SNAP): Leg[] {
   const along = [0];
   for (let i = 1; i < pts.length; i++) along.push(along[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
 
@@ -42,6 +44,19 @@ export function routeLegs(pts: Point[], tolerance = TOLERANCE): Leg[] {
     spans.push([i, j]);
     i = j;
   }
+
+  // Snap each waypoint to the nearest intersection within `snap` m, staying between its neighbours.
+  if (junction)
+    for (let k = 0; k < spans.length - 1; k++) {
+      const b = spans[k][1];
+      if (junction[b]) continue;
+      let best = -1, bd = snap;
+      for (let m = spans[k][0] + 1; m < spans[k + 1][1]; m++) {
+        const d = Math.hypot(pts[m].x - pts[b].x, pts[m].y - pts[b].y);
+        if (junction[m] && d <= bd) (best = m), (bd = d);
+      }
+      if (best >= 0) spans[k][1] = spans[k + 1][0] = best;
+    }
 
   // 2. Clean up: merge short legs into the next (the last one into the previous), then same-direction neighbours.
   const len = ([a, b]: [number, number]) => along[b] - along[a];
