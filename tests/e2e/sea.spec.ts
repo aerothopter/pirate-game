@@ -16,8 +16,8 @@ test('ship sails where the mock walks and faces its heading', async ({ page }, i
     window.__mock.walk([{ lat, lon: lon + 0.0003 }]); // ~28 m east
   });
   await expect.poll(() => page.evaluate(() => window.__sea.ship.position.x), { timeout: 30_000 }).toBeGreaterThan(20);
-  const s = await page.evaluate(() => ({ heading: window.__sea.ship.rotation.y, z: window.__sea.ship.position.z, calls: window.__sea.renderer.info.render.calls }));
-  expect(s.heading).toBeCloseTo(Math.PI / 2, 2); // facing east
+  await expect.poll(() => page.evaluate(() => window.__sea.ship.rotation.y), { timeout: 10_000 }).toBeCloseTo(Math.PI / 2, 2); // turned to face east
+  const s = await page.evaluate(() => ({ z: window.__sea.ship.position.z, calls: window.__sea.renderer.info.render.calls }));
   expect(Math.abs(s.z)).toBeLessThan(1);
   expect(s.calls).toBeLessThanOrEqual(20); // mobile draw-call budget
   await info.attach('sea', { body: await page.screenshot(), contentType: 'image/png' });

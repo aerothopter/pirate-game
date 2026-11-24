@@ -5,7 +5,10 @@ import { toMeters, type LatLon } from './location/geo.ts';
 import type { LocationService } from './location/location-service.ts';
 
 const SKY = 0x9fd8f5;
-const HEADING_STEP = 3; // m moved before the ship turns to face the new direction
+const FOLLOW = 1.5; // s; time constant the ship glides toward the latest fix with, which also soaks up GPS jitter
+const TURN_RATE = 0.8; // rad/s max (~45°/s): ships don't turn on a dime
+const TURN_MIN = 2; // m; closer than this the ship holds its heading, so noise near a standing player doesn't spin it
+const SNAP = 50; // m; a jump this big (teleport, GPS reacquired) moves the ship instantly
 const WATER_SIZE = 600; // m; the plane follows the ship, the pattern stays put in world space
 
 // Toon water: flat blues with Wind Waker-style white wave lines, drawn in world space so moving past it reads as motion.
@@ -79,20 +82,20 @@ export function createSea(renderer: THREE.WebGLRenderer, loc: LocationService, o
   controls.maxPolarAngle = 1.3; // never below the horizon
   controls.target.set(0, 4, 0);
 
-  // Ship goes where the player is; it turns to face the way they walk once they've moved a few meters.
-  let lastTurn: THREE.Vector3 | undefined;
+  // Fixes only set a target; update() glides and turns the ship toward it.
+  const moveShip = (to: THREE.Vector3) => {
+    const d = to.clone().sub(ship.position);
+    camera.position.add(d);
+    controls.target.add(d);
+    ship.position.copy(to);
+    water.position.set(to.x, 0, to.z);
+  };
+  let target: THREE.Vector3 | undefined;
   loc.subscribe((fix) => {
     const m = toMeters(origin, fix);
     const at = new THREE.Vector3(m.x, 0, -m.y); // three.js: x east, -z north
-    camera.position.add(at.clone().sub(ship.position));
-    controls.target.add(at.clone().sub(ship.position));
-    ship.position.copy(at);
-    water.position.set(at.x, 0, at.z);
-    if (!lastTurn) lastTurn = at.clone();
-    else if (at.distanceTo(lastTurn) >= HEADING_STEP) {
-      ship.rotation.y = Math.atan2(at.x - lastTurn.x, at.z - lastTurn.z);
-      lastTurn = at.clone();
-    }
+    if (!target || at.distanceTo(ship.position) > SNAP) moveShip(at);
+    target = at;
   });
 
   const resize = () => {
@@ -109,6 +112,15 @@ export function createSea(renderer: THREE.WebGLRenderer, loc: LocationService, o
     ship,
     update(dt: number) {
       t += dt;
+      if (target) {
+        const toward = target.clone().sub(ship.position);
+        if (toward.length() > TURN_MIN) {
+          const turn = Math.atan2(toward.x, toward.z) - ship.rotation.y;
+          const wrapped = Math.atan2(Math.sin(turn), Math.cos(turn)); // shortest way round
+          ship.rotation.y += THREE.MathUtils.clamp(wrapped, -TURN_RATE * dt, TURN_RATE * dt);
+        }
+        moveShip(ship.position.clone().lerp(target, 1 - Math.exp(-dt / FOLLOW)));
+      }
       waterMaterial.uniforms.uTime.value = t;
       ship.children[0]?.position.setY(-1.2 + Math.sin(t * 1.4) * 0.15); // gentle bob
       ship.children[0]?.rotation.set(Math.sin(t * 1.1) * 0.03, 0, Math.sin(t * 0.9) * 0.04);

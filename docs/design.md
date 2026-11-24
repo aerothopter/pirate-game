@@ -45,7 +45,7 @@ Endless; no win state. Long-term hooks are upgrades and cosmetics (Later).
 ### 4.1 Position and scale
 
 - The ship sits at the player's real position, 1:1. **1 world unit = 1 real meter [default]**, in a flat local frame (east/north meters) centred on the baked map's origin. At 3 km the flat-earth error is negligible.
-- The ship faces the direction the player walks (bearing between GPS fixes once they've moved a few meters).
+- The ship glides toward the player's latest GPS fix (smoothing out GPS jitter) and turns gradually, about 45° a second, to face where it's sailing. Within 2 m of the fix it holds its heading.
 - **Islands appear within 150 m** of the player and fade out beyond it. All distances in this doc are tunable constants in one file.
 - After moving, the ship teleports to wherever the player is now. No location history is stored.
 
