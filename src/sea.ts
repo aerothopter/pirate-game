@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toMeters, type LatLon } from './location/geo.ts';
 import type { LocationService } from './location/location-service.ts';
 
@@ -71,6 +72,19 @@ export function createSea(renderer: THREE.WebGLRenderer, loc: LocationService, o
     ship.userData.loaded = true;
   });
 
+  // Placeholder compass: a ring on the water around the ship with a triangle pointing north (-z). One draw call.
+  const arrow = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-2, 10, 0, 2, 10, 0, 0, 14, 0], 3));
+  const ring = new THREE.RingGeometry(9, 9.5, 48).toNonIndexed();
+  ring.deleteAttribute('normal'); // mergeGeometries needs matching attributes; unlit material needs position only
+  ring.deleteAttribute('uv');
+  const compass = new THREE.Mesh(
+    mergeGeometries([ring, arrow]).rotateX(-Math.PI / 2), // +y becomes -z, north
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, side: THREE.DoubleSide }),
+  );
+  compass.name = 'compass';
+  compass.position.y = 0.1; // just above the water
+  scene.add(compass);
+
   const camera = new THREE.PerspectiveCamera(45, 1, 0.5, 600);
   camera.position.set(0, 14, 42);
   const controls = new OrbitControls(camera, renderer.domElement);
@@ -89,6 +103,7 @@ export function createSea(renderer: THREE.WebGLRenderer, loc: LocationService, o
     controls.target.add(d);
     ship.position.copy(to);
     water.position.set(to.x, 0, to.z);
+    compass.position.set(to.x, 0.1, to.z);
   };
   let target: THREE.Vector3 | undefined;
   loc.subscribe((fix) => {
