@@ -2,13 +2,17 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { toMeters, type LatLon } from './location/geo.ts';
+import { createProps, islandGeometry, islandRadius } from './islands.ts';
+import { landmarkGeometry } from './landmarks.ts';
+import { toMeters } from './location/geo.ts';
+import type { HomeMap } from './map/map.ts';
 import type { LocationService } from './location/location-service.ts';
 
 const SKY = 0x9fd8f5;
 const FOLLOW = 1.5; // s; time constant the ship glides toward the latest fix with, which also soaks up GPS jitter
 const TURN_RATE = 0.8; // rad/s max (~45°/s): ships don't turn on a dime
 const TURN_MIN = 2; // m; closer than this the ship holds its heading, so noise near a standing player doesn't spin it
+const GLOW_RANGE = 50; // m; the treasure's column of golden light shows within this, fading in over the last 10 m
 const SNAP = 50; // m; a jump this big (teleport, GPS reacquired) moves the ship instantly
 const WATER_SIZE = 600; // m; the plane follows the ship, the pattern stays put in world space
 
@@ -40,7 +44,7 @@ const waterMaterial = new THREE.ShaderMaterial({
 });
 
 /** The sea view: water, the player's ship at their position, orbit camera. Call update(seconds) each frame. */
-export function createSea(renderer: THREE.WebGLRenderer, loc: LocationService, origin: LatLon) {
+export function createSea(renderer: THREE.WebGLRenderer, loc: LocationService, map: HomeMap) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(SKY);
   scene.add(new THREE.HemisphereLight(0xffffff, 0x3a6ea5, 1.6));
@@ -85,6 +89,35 @@ export function createSea(renderer: THREE.WebGLRenderer, loc: LocationService, o
   compass.position.y = 0.1; // just above the water
   scene.add(compass);
 
+  // Map y is north; three.js z is -north.
+  const props = createProps(scene, ramp);
+  props.set(map.islands.map((i) => ({ name: `island ${i.name ?? i.id}`, x: i.x, z: -i.y, dock: islandRadius(i.seed), build: () => islandGeometry(i) })));
+  const islandCount = map.islands.length;
+
+  // Treasure glow: a golden column of light into the sky, brightest at the water.
+  const glowMaterial = new THREE.ShaderMaterial({
+    uniforms: { uOpacity: { value: 0 } },
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    // Half additive, half covering: glows on the blue sea without washing out to white or cyan.
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneMinusSrcAlphaFactor,
+    vertexShader: /* glsl */ `
+      varying float vV;
+      void main() { vV = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */ `
+      uniform float uOpacity;
+      varying float vV;
+      void main() { float a = uOpacity * pow(1.0 - vV, 1.5); gl_FragColor = vec4(vec3(1.0, 0.8, 0.25) * a, a * 0.6); }`,
+  });
+  const glow = new THREE.Mesh(new THREE.CylinderGeometry(3, 4, 120, 16, 1, true).translate(0, 60, 0), glowMaterial);
+  glow.name = 'treasure glow';
+  glow.visible = false;
+  scene.add(glow);
+  let treasure: THREE.Vector3 | undefined;
+
   const camera = new THREE.PerspectiveCamera(45, 1, 0.5, 600);
   camera.position.set(0, 14, 42);
   const controls = new OrbitControls(camera, renderer.domElement);
@@ -107,8 +140,8 @@ export function createSea(renderer: THREE.WebGLRenderer, loc: LocationService, o
   };
   let target: THREE.Vector3 | undefined;
   loc.subscribe((fix) => {
-    const m = toMeters(origin, fix);
-    const at = new THREE.Vector3(m.x, 0, -m.y); // three.js: x east, -z north
+    const m = toMeters(map.origin, fix);
+    const at = props.dock(new THREE.Vector3(m.x, 0, -m.y)); // three.js: x east, -z north
     if (!target || at.distanceTo(ship.position) > SNAP) moveShip(at);
     target = at;
   });
@@ -125,6 +158,13 @@ export function createSea(renderer: THREE.WebGLRenderer, loc: LocationService, o
     scene,
     camera,
     ship,
+    props,
+    /** The current journey's landmark models and treasure glow, at map positions (x east, y north). */
+    setJourney(j: { landmarks: { name: string; x: number; y: number }[]; treasure: { x: number; y: number } }) {
+      props.set([...props.list.slice(0, islandCount), ...j.landmarks.map((l) => ({ name: l.name, x: l.x, z: -l.y, dock: 0, build: () => landmarkGeometry(l.name) }))]);
+      treasure = new THREE.Vector3(j.treasure.x, 0, -j.treasure.y);
+      glow.position.copy(treasure);
+    },
     update(dt: number) {
       t += dt;
       if (target) {
@@ -139,6 +179,10 @@ export function createSea(renderer: THREE.WebGLRenderer, loc: LocationService, o
       waterMaterial.uniforms.uTime.value = t;
       ship.children[0]?.position.setY(-1.2 + Math.sin(t * 1.4) * 0.15); // gentle bob
       ship.children[0]?.rotation.set(Math.sin(t * 1.1) * 0.03, 0, Math.sin(t * 0.9) * 0.04);
+      props.update(ship.position);
+      const g = treasure ? THREE.MathUtils.clamp((GLOW_RANGE - ship.position.distanceTo(treasure)) / 10, 0, 1) : 0;
+      glowMaterial.uniforms.uOpacity.value = g * (0.8 + Math.sin(t * 3) * 0.2); // gentle pulse
+      glow.visible = g > 0;
       controls.update();
       renderer.render(scene, camera);
     },

@@ -2,8 +2,8 @@ import { expect, test } from '@playwright/test';
 
 declare global {
   interface Window {
-    __sea: { ship: { userData: { loaded?: boolean }; rotation: { y: number }; position: { x: number; z: number } }; renderer: { info: { render: { calls: number } } } };
-    __mock: { walk(points: { lat: number; lon: number }[]): void; pos: { lat: number; lon: number }; speed: number };
+    __sea: { scene: { getObjectByName(n: string): { visible: boolean } | undefined }; ship: { userData: { loaded?: boolean }; rotation: { y: number }; position: { x: number; z: number } }; renderer: { info: { render: { calls: number } } } };
+    __mock: { setPosition(p: { lat: number; lon: number }): void; walk(points: { lat: number; lon: number }[]): void; pos: { lat: number; lon: number }; speed: number };
   }
 }
 
@@ -21,4 +21,21 @@ test('ship sails where the mock walks and faces its heading', async ({ page }, i
   expect(Math.abs(s.z)).toBeLessThan(1);
   expect(s.calls).toBeLessThanOrEqual(20); // mobile draw-call budget
   await info.attach('sea', { body: await page.screenshot(), contentType: 'image/png' });
+});
+
+test('islands show near the ship, the ship docks at their edge, landmarks arrive from the preview', async ({ page }, info) => {
+  await page.goto('/');
+  await page.waitForFunction(() => window.__sea?.ship.userData.loaded);
+  // Fill island '-1_-1' sits at 41 m west, 69 m south of the origin; stand on its centre.
+  await page.evaluate(() => window.__mock.setPosition({ lat: 32.7678 - 69 / 111320, lon: -117.093 - 41 / 93620 }));
+  await expect.poll(() => page.evaluate(() => window.__sea.scene.getObjectByName('island -1_-1')?.visible)).toBe(true);
+  const docked = await page.evaluate(() => Math.hypot(window.__sea.ship.position.x + 41, window.__sea.ship.position.z - 69));
+  expect(docked).toBeGreaterThan(20); // at the edge, not in the middle
+  expect(await page.evaluate(() => window.__sea.scene.getObjectByName('island 8_-7'))).toBeUndefined(); // 2.6 km away: not built
+  await page.evaluate(() => new BroadcastChannel('journey').postMessage({ landmarks: [{ name: 'the whirlpool', x: -10, y: -40 }], treasure: { x: -30, y: -40 } }));
+  await expect.poll(() => page.evaluate(() => window.__sea.scene.getObjectByName('the whirlpool')?.visible)).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.__sea.scene.getObjectByName('treasure glow')?.visible)).toBe(true); // within 50 m
+  await page.evaluate(() => new BroadcastChannel('journey').postMessage({ landmarks: [], treasure: { x: 500, y: 500 } }));
+  await expect.poll(() => page.evaluate(() => window.__sea.scene.getObjectByName('treasure glow')?.visible)).toBe(false); // far away
+  await info.attach('island', { body: await page.screenshot(), contentType: 'image/png' });
 });

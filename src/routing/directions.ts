@@ -125,6 +125,24 @@ export function addLandmarks(legs: Leg[], pts: Point[], junction: boolean[], tie
   return legs;
 }
 
+export const LANDMARK_OFFSET = 20; // m; landmarks sit this far off the corner, on the outside of the turn, clear of the street
+
+/** Where each landmark sits on the sea: map meters (x east, y north) and its short name. */
+export function landmarkSpots(legs: Leg[], pts: Point[]) {
+  return legs.flatMap((l, i) => {
+    if (!l.landmark || !legs[i + 1]) return [];
+    const p = pts[l.to];
+    const unit = (q: Point) => {
+      const d = Math.hypot(q.x - p.x, q.y - p.y) || 1;
+      return { x: (q.x - p.x) / d, y: (q.y - p.y) / d };
+    };
+    const [u, v] = [unit(pts[l.from]), unit(pts[legs[i + 1].to])];
+    const out = { x: -(u.x + v.x), y: -(u.y + v.y) };
+    const n = Math.hypot(out.x, out.y) || 1;
+    return [{ name: l.landmark[1], x: p.x + (out.x / n) * LANDMARK_OFFSET, y: p.y + (out.y / n) * LANDMARK_OFFSET }];
+  });
+}
+
 const TEMPLATES = [
   (p: number, d: string) => `Then ${p} paces ${d}.`,
   (p: number, d: string) => `Bear ${d} for ${p} paces.`,

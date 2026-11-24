@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addLandmarks, directionsText, routeLegs } from '../../src/routing/directions.ts';
+import { addLandmarks, directionsText, LANDMARK_OFFSET, LANDMARKS, landmarkSpots, routeLegs } from '../../src/routing/directions.ts';
+import { LANDMARK_NAMES } from '../../src/landmarks.ts';
 
 test('a straight street is one leg', () => {
   const pts = Array.from({ length: 11 }, (_, i) => ({ x: i * 30, y: i * 30 + (i % 2) * 3 })); // ~424 m NE, slight wobble
@@ -70,4 +71,16 @@ test('addLandmarks: sharp turns at intersections only, capped per tier, seeded, 
   // A straight-ish route (turns under 60 degrees) gets none.
   const gentle = [{ x: 0, y: 0 }, { x: 0, y: 100 }, { x: 50, y: 190 }, { x: 50, y: 290 }];
   assert.equal(addLandmarks(routeLegs(gentle), gentle, gentle.map(() => true), 'long', 1).filter((l) => l.landmark).length, 0);
+});
+
+test('landmarkSpots: outside the turn, clear of the street; every landmark has a model', () => {
+  // North 100 m then east 100 m: the corner at (0,100) turns right, so outside is to the northwest.
+  const pts = [{ x: 0, y: 0 }, { x: 0, y: 100 }, { x: 100, y: 100 }];
+  const legs = routeLegs(pts);
+  legs[0].landmark = ['a whirlpool', 'the whirlpool'];
+  const [spot] = landmarkSpots(legs, pts);
+  assert.equal(spot.name, 'the whirlpool');
+  assert.ok(spot.x < 0 && spot.y > 100);
+  assert.ok(Math.abs(Math.hypot(spot.x, spot.y - 100) - LANDMARK_OFFSET) < 1e-9);
+  for (const [, short] of LANDMARKS) assert.ok(LANDMARK_NAMES.includes(short), short);
 });
