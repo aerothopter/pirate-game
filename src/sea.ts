@@ -2,7 +2,10 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { toMeters, type LatLon } from './location/geo.ts';
+import { createProps, islandGeometry, islandRadius } from './islands.ts';
+import { landmarkGeometry } from './landmarks.ts';
+import { toMeters } from './location/geo.ts';
+import type { HomeMap } from './map/map.ts';
 import type { LocationService } from './location/location-service.ts';
 
 const SKY = 0x9fd8f5;
@@ -40,7 +43,7 @@ const waterMaterial = new THREE.ShaderMaterial({
 });
 
 /** The sea view: water, the player's ship at their position, orbit camera. Call update(seconds) each frame. */
-export function createSea(renderer: THREE.WebGLRenderer, loc: LocationService, origin: LatLon) {
+export function createSea(renderer: THREE.WebGLRenderer, loc: LocationService, map: HomeMap) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(SKY);
   scene.add(new THREE.HemisphereLight(0xffffff, 0x3a6ea5, 1.6));
@@ -85,6 +88,11 @@ export function createSea(renderer: THREE.WebGLRenderer, loc: LocationService, o
   compass.position.y = 0.1; // just above the water
   scene.add(compass);
 
+  // Map y is north; three.js z is -north.
+  const props = createProps(scene, ramp);
+  props.set(map.islands.map((i) => ({ name: `island ${i.name ?? i.id}`, x: i.x, z: -i.y, dock: islandRadius(i.seed), build: () => islandGeometry(i) })));
+  const islandCount = map.islands.length;
+
   const camera = new THREE.PerspectiveCamera(45, 1, 0.5, 600);
   camera.position.set(0, 14, 42);
   const controls = new OrbitControls(camera, renderer.domElement);
@@ -107,8 +115,8 @@ export function createSea(renderer: THREE.WebGLRenderer, loc: LocationService, o
   };
   let target: THREE.Vector3 | undefined;
   loc.subscribe((fix) => {
-    const m = toMeters(origin, fix);
-    const at = new THREE.Vector3(m.x, 0, -m.y); // three.js: x east, -z north
+    const m = toMeters(map.origin, fix);
+    const at = props.dock(new THREE.Vector3(m.x, 0, -m.y)); // three.js: x east, -z north
     if (!target || at.distanceTo(ship.position) > SNAP) moveShip(at);
     target = at;
   });
@@ -125,6 +133,11 @@ export function createSea(renderer: THREE.WebGLRenderer, loc: LocationService, o
     scene,
     camera,
     ship,
+    props,
+    /** Placeholder landmark models at map positions (x east, y north); replaces the previous set. */
+    setLandmarks(list: { name: string; x: number; y: number }[]) {
+      props.set([...props.list.slice(0, islandCount), ...list.map((l) => ({ name: l.name, x: l.x, z: -l.y, dock: 0, build: () => landmarkGeometry(l.name) }))]);
+    },
     update(dt: number) {
       t += dt;
       if (target) {
@@ -139,6 +152,7 @@ export function createSea(renderer: THREE.WebGLRenderer, loc: LocationService, o
       waterMaterial.uniforms.uTime.value = t;
       ship.children[0]?.position.setY(-1.2 + Math.sin(t * 1.4) * 0.15); // gentle bob
       ship.children[0]?.rotation.set(Math.sin(t * 1.1) * 0.03, 0, Math.sin(t * 0.9) * 0.04);
+      props.update(ship.position);
       controls.update();
       renderer.render(scene, camera);
     },
