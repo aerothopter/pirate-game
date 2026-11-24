@@ -23,8 +23,6 @@ export interface Journey {
   /** Graph node of the treasure. */
   spot: number;
   islandId?: string;
-  /** Graph nodes the route was steered through, in order (empty for the shortest-path fallback). */
-  waypoints: number[];
   path: number[];
   length: number;
 }
@@ -105,8 +103,8 @@ export function planJourney(
   for (let n = 0; n < g.x.length; n++) if (inRing(n) && !islandNodes.has(n)) plain.push(n);
   if (!islandSpots.length && !plain.length) return null;
 
-  const make = (spot: number, island: Island | undefined, path: number[], waypoints: number[] = []): Journey => ({
-    seed, tier, start: S, spot, islandId: island?.id, waypoints, path, length: pathLength(g, path),
+  const make = (spot: number, island: Island | undefined, path: number[]): Journey => ({
+    seed, tier, start: S, spot, islandId: island?.id, path, length: pathLength(g, path),
   });
 
   const chooseT = () => {
@@ -129,7 +127,7 @@ export function planJourney(
         else ok = false;
         if (ok && pathLength(g, path) > (1 + BAND) * L) ok = false; // already too long
       }
-      if (ok && inBand(pathLength(g, path)) && !doublesBack(g, path) && !passesTreasureEarly(g, path)) return make(spot, island, path, stops.slice(1, -1));
+      if (ok && inBand(pathLength(g, path)) && !doublesBack(g, path) && !passesTreasureEarly(g, path)) return make(spot, island, path);
     }
   }
 
