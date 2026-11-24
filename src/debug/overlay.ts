@@ -6,8 +6,8 @@ import { clearLog, onLogChange, readLog } from './error-log.ts';
 
 const css = 'position:fixed;padding:4px 8px;font:12px monospace;color:#fff;background:#000a;border-radius:4px';
 
-/** Debug overlay: FPS, position, accuracy, speed, mock teleports, error log. Call the returned function once per rendered frame. */
-export function createOverlay(loc: LocationService, map: Promise<HomeMap>): () => void {
+/** Debug overlay: FPS, position, accuracy, speed, mock teleports, error log. Call the returned function once per rendered frame, optionally with an extra stats line. */
+export function createOverlay(loc: LocationService, map: Promise<HomeMap>): (extra?: string) => void {
   const panel = document.createElement('div');
   panel.id = 'debug-overlay';
   panel.style.cssText = `${css};right:8px;bottom:44px;text-align:right`;
@@ -66,7 +66,7 @@ export function createOverlay(loc: LocationService, map: Promise<HomeMap>): () =
 
   let frames = 0;
   let since = performance.now();
-  return () => {
+  return (extra = '') => {
     frames++;
     const now = performance.now();
     if (now - since < 500) return;
@@ -79,6 +79,7 @@ export function createOverlay(loc: LocationService, map: Promise<HomeMap>): () =
       `${fps.toFixed(0)} fps`,
       f ? `${f.lat.toFixed(6)}, ${f.lon.toFixed(6)}` : 'no fix',
       f ? `±${Math.round(f.accuracy)} m  ${moving.toFixed(1)} m/s` : '',
+      extra,
       mapInfo,
     ].join('\n');
   };
