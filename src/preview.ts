@@ -62,4 +62,20 @@ function draw() {
     <text x="${tx}" y="${ty}" font-size="48" text-anchor="middle" dominant-baseline="central" fill="#b7950b" font-weight="bold">X</text>`;
 }
 tol.oninput = snap.oninput = points.onchange = draw;
+
+// Drag to pan (mouse or touch).
+let drag: { x: number; y: number } | undefined;
+svg.addEventListener('pointerdown', (e) => {
+  drag = { x: e.clientX, y: e.clientY };
+  svg.setPointerCapture(e.pointerId);
+});
+svg.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const vb = (svg as unknown as SVGSVGElement).viewBox.baseVal;
+  const k = Math.max(vb.width / svg.clientWidth, vb.height / svg.clientHeight); // viewBox units per pixel ("meet" scaling)
+  vb.x -= (e.clientX - drag.x) * k;
+  vb.y -= (e.clientY - drag.y) * k;
+  drag = { x: e.clientX, y: e.clientY };
+});
+svg.addEventListener('pointerup', () => (drag = undefined));
 for (const b of document.querySelectorAll<HTMLButtonElement>('button')) b.onclick = () => show(b.dataset.tier as Tier);
