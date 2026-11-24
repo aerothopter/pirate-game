@@ -31,7 +31,7 @@ Every feature must serve these.
 ## 3. Core loop (prototype)
 
 1. Open the app. The ship floats at the player's real position.
-2. Pick a journey: **short, medium or long** (5 / 10 / 15 minutes one way, so 10 / 20 / 30 minutes round trip; the walk home is self-guided and may be shorter).
+2. Pick a journey: **short, medium or long** (10 / 20 / 30 minutes one way, so 20 / 40 / 60 minutes round trip; the walk home is self-guided and may be shorter).
 3. The game picks a treasure spot and generates a wandering route to it, then turns the route into pirate directions (compass legs in paces).
 4. The player pockets the phone and walks, checking the **map view** (directions) or the **sea view** (ship) now and then.
 5. Within **150 m** the treasure's island comes into view. Within **50 m** the treasure glows: a column of golden light into the sky (and a haptic buzz).
@@ -51,7 +51,7 @@ Endless; no win state. Long-term hooks are upgrades and cosmetics (Later).
 
 ### 4.2 Islands
 
-- Islands are real places: POIs from OpenStreetMap (parks, playgrounds, landmarks, etc.).
+- Islands are real places: POIs from OSM (parks, playgrounds, landmarks, etc.).
 - Where POIs are dense, keep at most one island per ~250 m cell, preferring the "best" POI type [default]. Where POIs are sparse (most of Zach's neighbourhood has one), add **fill islands** at random walkable spots, seeded so the same street always gets the same island, aiming for one island every 2 to 5 minutes of walking.
 - Island placement runs **ahead of time**, not on the device, so it can later be shared by all players. For the prototype it runs once on Zach's area and ships in the app (see 6).
 - Island looks are procedural from a seed (shape, height, colour, a tree or two). Cosmetic only; nothing to do on an island.
@@ -70,7 +70,7 @@ Both kinds sit on the walkable street graph, so the player can always reach the 
 
 All offline, on the device. No Google Maps or OSM API calls at runtime. Full algorithm in [prototype-plan.md](prototype-plan.md#routing-and-directions).
 
-- The route follows real walkable streets and paths, but **wanders like a treasure map**: it passes through random waypoints and may double back a bit, instead of taking the shortest path.
+- The route follows real walkable streets and paths, but **wanders like a treasure map**: it passes through random waypoints and may loop around and cross itself at intersections, instead of taking the shortest path. It never turns around to walk back the way it came: no U-turns, and it may only re-walk a short stretch of street (under **100 m**) after it has looped away first. It never comes within **50 m** of the treasure before the final approach, so a player can't stumble past the treasure partway through the walk.
 - The route is turned into **compass legs**: "Walk 300 paces northeast." A leg stays one straight line as long as the street never strays more than a **tunable tolerance (start at 15 m)** from it; past that, the leg splits in two. Curvy streets therefore become two or three legs.
 - We trust the player not to cut through private property or climb buildings; the directions are a guide, not a fence.
 - **8-point compass** (N, NE, E...) and **1 pace = 0.75 m**, rounded to 10 paces **[default]**.
@@ -97,9 +97,9 @@ The pitch's upgrade pacing (1st upgrade = 1 short walk; 2nd = 2 short or 1 mediu
 
 | Journey | Route length | Base gold | Reputation |
 |---|---|---|---|
-| Short | ~400 m (5 min) | 1,000 | 1 |
-| Medium | ~800 m (10 min) | 2,000 | 2 |
-| Long | ~1,200 m (15 min) | 4,000 | 4 |
+| Short | ~800 m (10 min) | 1,000 | 1 |
+| Medium | ~1,550 m (20 min) | 2,000 | 2 |
+| Long | ~2,350 m (30 min) | 4,000 | 4 |
 
 Each chest rolls ×0.8 to ×1.2 of base gold. Later upgrade costs would go 1,000, 2,000, 4,000, 8,000, 16,000... Route length assumes 1.3 m/s walking pace, ±15%.
 
@@ -127,7 +127,7 @@ No third-party SDK in the prototype. Instead: a global error and unhandled-promi
 
 ## 6. Data and tech notes
 
-- **Map data:** OpenStreetMap streets, paths and POIs for **3 km around 32.7678, -117.093**, baked by a dev-time script into a compact file in the app. OSM data is ODbL, so the app shows "© OpenStreetMap contributors" in its credits.
+- **Map data:** OSM streets, paths and POIs for **3 km around 32.7678, -117.093**, baked by a dev-time script into a compact file in the app. Roads count as walkable unless tagged foot=no; separately mapped sidewalks and crossings are left out so a street is one line. OSM data is ODbL, so the app shows "© OpenStreetMap contributors" in its credits.
 - **Location:** one location service with swappable sources (CLAUDE.md rule 1): Capacitor Geolocation on device, browser geolocation in dev, and a mock source for desk play and tests (WASD/arrow keys with a walking-speed slider; scripted paths for Playwright).
 - **Dev build extras:** debug overlay with FPS, coordinates, GPS accuracy, speed, teleport buttons, error log. A dev-only route preview that draws the street graph, the route and its compass legs, for tuning the tolerance.
 - **Tests:** unit tests for logic (distances, routing, legs, rewards) and Playwright screenshot tests with mocked location. CI on GitHub Actions is Later.

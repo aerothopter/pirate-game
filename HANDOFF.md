@@ -4,7 +4,7 @@ Current state of the project, for whoever (human or AI) picks it up next. Update
 
 ## Status (2026-11-23)
 
-Pitch landed. Design doc and prototype plan written: `docs/design.md`, `docs/prototype-plan.md`. Prototype steps 1 and 2 merged; step 3 (map bake) is up for review.
+Pitch landed. Design doc and prototype plan written: `docs/design.md`, `docs/prototype-plan.md`. Prototype steps 1 to 3 merged; step 4 (routing) is up for review.
 
 Done:
 - Vite + TypeScript + three.js project. `src/main.ts` renders an empty sky-blue scene that resizes with the window.
@@ -17,7 +17,9 @@ Done:
 - Unit tests: `npm test` (Node's built-in `node:test`, files in `tests/unit/`).
 - Debug overlay (`src/debug/overlay.ts`), lower right: FPS, coordinates, accuracy, speed, teleport buttons (mock only), and an error count that opens the error log (Copy / Clear). Ships in every build for now, including the phone build; gate it before a store release.
 - Error log (`src/debug/error-log.ts`): global `error` and `unhandledrejection` handlers keep the last 50 errors in localStorage, so they survive a crash and restart.
-- Map bake: `node scripts/bake-map.ts` queries Overpass once and writes `public/map/home.json` (committed, ~0.5 MB): walkable graph (largest connected piece only) and islands, coordinates in meters around 32.7678, -117.093. `src/map/map.ts` loads it on start; the overlay shows node/island counts and the OSM attribution. overpass-api.de resets connections from Claude's cloud sessions; there use `OVERPASS_URL=https://overpass.openstreetmap.fr/api/interpreter`.
+- Map bake: `node scripts/bake-map.ts` queries Overpass once and writes `public/map/home.json` (committed, ~0.5 MB): walkable graph (largest connected piece only; roads walkable unless foot=no, separately mapped sidewalks and crossings skipped) and islands, coordinates in meters around 32.7678, -117.093. `src/map/map.ts` loads it on start; the overlay shows node/island counts and the OSM attribution. overpass-api.de resets connections from Claude's cloud sessions; there use `OVERPASS_URL=https://overpass.openstreetmap.fr/api/interpreter`.
+- Routing (`src/routing/`): `graph.ts` (graph from the baked map, A* with a binary heap), `journey.ts` (`planJourney`: seeded wandering route for short/medium/long = 10/20/30 min, constants at the top). Routes never double back (no U-turns, re-walks under 100 m only after looping, `MAX_REUSE`), waypoints are intersections only, and the route stays 50 m clear of the treasure until the final approach (`TREASURE_CLEARANCE`). From home: 0 failures in 200 seeds per tier; long routes take up to ~1 s on a desktop (median 0.2 s), so the phone may need a spinner.
+- Route preview (dev only): `npm run dev`, open `/preview.html`. Streets, islands (green = real place, tan = fill), Short/Medium/Long buttons draw a route from home. Step 5 adds compass legs and the tolerance slider.
 - Playwright tests: `npm run e2e` (config in `playwright.config.ts`, specs in `tests/e2e/`, Pixel 7 viewport, starts the dev server itself).
 
 Not done (on purpose):
@@ -35,4 +37,4 @@ Not done (on purpose):
 
 ## Next steps
 
-Follow `docs/prototype-plan.md`: next is PR 4 (routing). Zach: install Android Studio before PR 7.
+Follow `docs/prototype-plan.md`: next is PR 5 (pirate directions; extend the route preview). Zach: install Android Studio before PR 7.

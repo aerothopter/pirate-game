@@ -31,8 +31,10 @@ const POIS: [string, string, string][] = [
 interface El { type: string; id: number; lat?: number; lon?: number; nodes?: number[]; tags?: Record<string, string>; center?: LatLon }
 
 const around = `(around:${RADIUS},${HOME.lat},${HOME.lon})`;
+// Separately mapped sidewalks and crossings are skipped: OSM roads are walkable unless tagged foot=no, and keeping
+// both would give parallel lines the router treats as different streets.
 const query = `[out:json][timeout:180];
-way["highway"~"^(${HIGHWAYS})$"]["service"!~"^(driveway|parking_aisle)$"]["foot"!="no"]["access"!~"^(private|no)$"]${around};
+way["highway"~"^(${HIGHWAYS})$"]["service"!~"^(driveway|parking_aisle)$"]["footway"!~"^(sidewalk|crossing)$"]["foot"!="no"]["access"!~"^(private|no)$"]${around};
 out body; >; out skel qt;
 (${POIS.map(([k, v]) => `nwr["${k}"~"^(${v})"]["name"]${around};`).join('')});
 out center tags;`;
