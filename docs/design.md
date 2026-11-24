@@ -51,7 +51,7 @@ Endless; no win state. Long-term hooks are upgrades and cosmetics (Later).
 
 ### 4.2 Islands
 
-- Islands are real places: POIs from OpenStreetMap (parks, playgrounds, landmarks, etc.).
+- Islands are real places: POIs from OSM (parks, playgrounds, landmarks, etc.).
 - Where POIs are dense, keep at most one island per ~250 m cell, preferring the "best" POI type [default]. Where POIs are sparse (most of Zach's neighbourhood has one), add **fill islands** at random walkable spots, seeded so the same street always gets the same island, aiming for one island every 2 to 5 minutes of walking.
 - Island placement runs **ahead of time**, not on the device, so it can later be shared by all players. For the prototype it runs once on Zach's area and ships in the app (see 6).
 - Island looks are procedural from a seed (shape, height, colour, a tree or two). Cosmetic only; nothing to do on an island.
@@ -127,7 +127,7 @@ No third-party SDK in the prototype. Instead: a global error and unhandled-promi
 
 ## 6. Data and tech notes
 
-- **Map data:** OpenStreetMap streets, paths and POIs for **3 km around 32.7678, -117.093**, baked by a dev-time script into a compact file in the app. OSM data is ODbL, so the app shows "© OpenStreetMap contributors" in its credits.
+- **Map data:** OSM streets, paths and POIs for **3 km around 32.7678, -117.093**, baked by a dev-time script into a compact file in the app. Roads count as walkable unless tagged foot=no; separately mapped sidewalks and crossings are left out so a street is one line. OSM data is ODbL, so the app shows "© OpenStreetMap contributors" in its credits.
 - **Location:** one location service with swappable sources (CLAUDE.md rule 1): Capacitor Geolocation on device, browser geolocation in dev, and a mock source for desk play and tests (WASD/arrow keys with a walking-speed slider; scripted paths for Playwright).
 - **Dev build extras:** debug overlay with FPS, coordinates, GPS accuracy, speed, teleport buttons, error log. A dev-only route preview that draws the street graph, the route and its compass legs, for tuning the tolerance.
 - **Tests:** unit tests for logic (distances, routing, legs, rewards) and Playwright screenshot tests with mocked location. CI on GitHub Actions is Later.

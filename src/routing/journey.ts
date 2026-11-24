@@ -13,7 +13,7 @@ const WAYPOINTS: Record<Tier, number> = { short: 1, medium: 2, long: 3 };
 export const MAX_REUSE = 100; // m; longest stretch of street the route may walk a second time, and only after looping away
 export const TREASURE_CLEARANCE = 50; // m; the route may come this close to the treasure only on its final approach
 const WAYPOINT_TRIES = 50;
-const TREASURE_TRIES = 30;
+const TREASURE_TRIES = 80;
 const FALLBACK_TRIES = 100;
 
 export interface Journey {
