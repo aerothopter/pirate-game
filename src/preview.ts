@@ -63,19 +63,47 @@ function draw() {
 }
 tol.oninput = snap.oninput = points.onchange = draw;
 
-// Drag to pan (mouse or touch).
-let drag: { x: number; y: number } | undefined;
-svg.addEventListener('pointerdown', (e) => {
-  drag = { x: e.clientX, y: e.clientY };
-  svg.setPointerCapture(e.pointerId);
+// Drag to pan, scroll wheel or pinch to zoom.
+const el = svg as unknown as SVGSVGElement;
+const vb = () => el.viewBox.baseVal;
+const toMap = (cx: number, cy: number) => new DOMPoint(cx, cy).matrixTransform(el.getScreenCTM()!.inverse());
+function pan(dx: number, dy: number) {
+  const k = Math.max(vb().width / el.clientWidth, vb().height / el.clientHeight); // viewBox units per pixel ("meet" scaling)
+  vb().x -= dx * k;
+  vb().y -= dy * k;
+}
+function zoom(cx: number, cy: number, f: number) {
+  const p = toMap(cx, cy), v = vb();
+  v.x = p.x - (p.x - v.x) * f;
+  v.y = p.y - (p.y - v.y) * f;
+  v.width *= f;
+  v.height *= f;
+}
+const pointers = new Map<number, { x: number; y: number }>();
+const centre = () => {
+  const ps = [...pointers.values()];
+  return { x: (ps[0].x + ps[1].x) / 2, y: (ps[0].y + ps[1].y) / 2, d: Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y) };
+};
+el.addEventListener('pointerdown', (e) => {
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  el.setPointerCapture(e.pointerId);
 });
-svg.addEventListener('pointermove', (e) => {
-  if (!drag) return;
-  const vb = (svg as unknown as SVGSVGElement).viewBox.baseVal;
-  const k = Math.max(vb.width / svg.clientWidth, vb.height / svg.clientHeight); // viewBox units per pixel ("meet" scaling)
-  vb.x -= (e.clientX - drag.x) * k;
-  vb.y -= (e.clientY - drag.y) * k;
-  drag = { x: e.clientX, y: e.clientY };
+el.addEventListener('pointermove', (e) => {
+  const prev = pointers.get(e.pointerId);
+  if (!prev) return;
+  if (pointers.size === 1) {
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    return pan(e.clientX - prev.x, e.clientY - prev.y);
+  }
+  const a = centre();
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  const b = centre();
+  pan(b.x - a.x, b.y - a.y);
+  if (b.d > 0) zoom(b.x, b.y, a.d / b.d);
 });
-svg.addEventListener('pointerup', () => (drag = undefined));
+for (const type of ['pointerup', 'pointercancel'] as const) el.addEventListener(type, (e) => pointers.delete(e.pointerId));
+el.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  zoom(e.clientX, e.clientY, Math.exp(e.deltaY * 0.001));
+}, { passive: false });
 for (const b of document.querySelectorAll<HTMLButtonElement>('button')) b.onclick = () => show(b.dataset.tier as Tier);
