@@ -1,0 +1,33 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { directionsText, routeLegs } from '../../src/routing/directions.ts';
+
+test('a straight street is one leg', () => {
+  const pts = Array.from({ length: 11 }, (_, i) => ({ x: i * 30, y: i * 30 + (i % 2) * 3 })); // ~424 m NE, slight wobble
+  const legs = routeLegs(pts);
+  assert.equal(legs.length, 1);
+  assert.equal(legs[0].dir, 'northeast');
+  assert.equal(legs[0].paces, 570); // 424 m / 0.75, rounded to 10
+});
+
+test('a curve that bulges past the tolerance splits', () => {
+  // Quarter circle, radius 200 m: from (0,0) heading north, bending east.
+  const pts = Array.from({ length: 21 }, (_, i) => {
+    const a = (i / 20) * (Math.PI / 2);
+    return { x: 200 - 200 * Math.cos(a), y: 200 * Math.sin(a) };
+  });
+  assert.ok(routeLegs(pts, 15).length >= 2);
+  assert.equal(routeLegs(pts, 100).length, 1); // bulge is ~59 m, so a loose tolerance keeps one leg
+});
+
+test('short jogs merge and same-direction legs join', () => {
+  // 200 m north, 10 m east jog, 200 m north again.
+  const legs = routeLegs([{ x: 0, y: 0 }, { x: 0, y: 200 }, { x: 10, y: 200 }, { x: 10, y: 400 }]);
+  assert.equal(legs.length, 1);
+  assert.equal(legs[0].dir, 'north');
+});
+
+test('directions text: first, middle templates, last marks the spot', () => {
+  const legs = routeLegs([{ x: 0, y: 0 }, { x: 0, y: 300 }, { x: 300, y: 300 }, { x: 300, y: 0 }]);
+  assert.deepEqual(directionsText(legs), ['Walk 400 paces north.', 'Then 400 paces east.', 'Bear south for 400 paces, and X marks the spot.']);
+});

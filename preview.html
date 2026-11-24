@@ -9,14 +9,18 @@
       #bar { position: fixed; top: 0; left: 0; right: 0; padding: 8px; background: #fffc; }
       button { font-size: 14px; margin-right: 4px; }
       svg { display: block; width: 100vw; height: 100vh; }
+      #dirs { position: fixed; left: 0; right: 0; bottom: 0; margin: 0; padding: 8px 8px 8px 32px; background: #fffc; max-height: 35vh; overflow: auto; }
+      #dirs:empty { display: none; }
     </style>
   </head>
   <body>
     <div id="bar">
       <button data-tier="short">Short</button><button data-tier="medium">Medium</button><button data-tier="long">Long</button>
+      <label>Tolerance <input id="tol" type="range" min="5" max="60" step="1" value="15" /> <span id="tolv">15 m</span></label>
       <div id="info">Pick a walk length.</div>
     </div>
     <svg id="map"></svg>
+    <ol id="dirs"></ol>
     <script type="module" src="/src/preview.ts"></script>
   </body>
 </html>
