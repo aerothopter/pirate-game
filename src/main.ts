@@ -25,11 +25,13 @@ const sea = createSea(renderer, locationService, (await homeMap).origin);
 if (import.meta.env.DEV) (window as unknown as { __sea: unknown }).__sea = { ...sea, renderer }; // for Playwright and the console
 
 // Render at most 30 fps (battery and heat while walking).
+const shipChannel = import.meta.env.DEV ? new BroadcastChannel('ship') : undefined; // preview.html draws the live ship from this
 const FRAME = 1000 / 30;
 let last = 0;
 renderer.setAnimationLoop((now) => {
   if (now - last < FRAME - 1) return;
   sea.update(Math.min((now - last) / 1000, 0.1));
   last = now;
+  shipChannel?.postMessage({ x: sea.ship.position.x, z: sea.ship.position.z });
   overlayFrame(`${renderer.info.render.calls} draw calls, ${renderer.info.render.triangles} tris`);
 });

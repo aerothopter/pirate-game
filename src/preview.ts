@@ -19,7 +19,21 @@ const islands = map.islands
   .map((i) => `<circle cx="${i.x}" cy="${-i.y}" r="25" fill="${i.kind === 'fill' ? '#d8c08a' : '#7bc47f'}"><title>${i.name ?? i.kind}</title></circle>`)
   .join('');
 const base = `<path d="${streets}" stroke="#9aa" stroke-width="3" fill="none"/>${islands}`;
+// Live ship from the game tab (same browser, dev server): three.js z is -north, which is SVG y.
+const ship = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+ship.setAttribute('r', '10');
+ship.setAttribute('fill', '#e67e22');
+ship.setAttribute('stroke', '#fff');
+ship.setAttribute('stroke-width', '3');
+ship.style.display = 'none';
+ship.innerHTML = '<title>Ship (live from the game tab)</title>';
+new BroadcastChannel('ship').onmessage = (e: MessageEvent<{ x: number; z: number }>) => {
+  ship.setAttribute('cx', `${e.data.x}`);
+  ship.setAttribute('cy', `${e.data.z}`);
+  ship.style.display = '';
+};
 svg.innerHTML = base;
+svg.append(ship);
 svg.setAttribute('viewBox', '-1500 -1500 3000 3000');
 
 let last: number | undefined;
@@ -60,6 +74,7 @@ function draw() {
     <circle cx="${tx}" cy="${ty}" r="${TREASURE_CLEARANCE}" fill="#f1c40f33" stroke="#b7950b" stroke-dasharray="6 6"/>
     <circle cx="${sx}" cy="${sy}" r="12" fill="#2471a3"/>${legLines}
     <text x="${tx}" y="${ty}" font-size="48" text-anchor="middle" dominant-baseline="central" fill="#b7950b" font-weight="bold">X</text>`;
+  svg.append(ship);
 }
 tol.oninput = snap.oninput = points.onchange = draw;
 
