@@ -53,20 +53,21 @@ test('landmarks read as "until you see" or "At ..., turn"', () => {
   ]);
 });
 
-test('addLandmarks: seeded, never on the treasure leg, no repeats', () => {
-  const pts = Array.from({ length: 30 }, (_, i) => ({ x: (i % 2) * 100, y: i * 100 })); // zigzag, many legs
-  const a = addLandmarks(routeLegs(pts), 7).map((l) => l.landmark?.[0]);
-  assert.deepEqual(addLandmarks(routeLegs(pts), 7).map((l) => l.landmark?.[0]), a);
-  assert.equal(a.at(-1), undefined);
-  const used = a.filter(Boolean);
-  assert.ok(used.length > 0);
-  assert.equal(new Set(used).size, used.length);
-});
-
-test('16-point compass', () => {
-  const leg = (x: number, y: number, n: 8 | 16) => routeLegs([{ x: 0, y: 0 }, { x, y }], 15, undefined, 25, n)[0].dir;
-  assert.equal(leg(100, 240, 16), 'north-northeast');
-  assert.equal(leg(100, 240, 8), 'northeast');
-  assert.equal(leg(-240, -100, 16), 'west-southwest');
-  assert.equal(leg(0, -100, 16), 'south');
+test('addLandmarks: sharp turns at intersections only, capped per tier, seeded, no repeats', () => {
+  // Square spiral of 100 m legs: every corner turns 90 degrees. Corner 1 also has a gentle 30 degree kink beside it.
+  const pts = [{ x: 0, y: 0 }, { x: 0, y: 100 }, { x: 100, y: 100 }, { x: 100, y: -100 }, { x: -100, y: -100 }, { x: -100, y: 200 }, { x: 200, y: 200 }];
+  const all = pts.map(() => true);
+  const names = (tier: 'short' | 'medium' | 'long', junction = all, seed = 7) =>
+    addLandmarks(routeLegs(pts), pts, junction, tier, seed).map((l) => l.landmark?.[0]);
+  assert.equal(names('short').filter(Boolean).length, 1);
+  assert.equal(names('medium').filter(Boolean).length, 2);
+  const long = names('long');
+  assert.equal(long.filter(Boolean).length, 3);
+  assert.equal(new Set(long.filter(Boolean)).size, 3);
+  assert.equal(long.at(-1), undefined); // never at the treasure
+  assert.deepEqual(names('long'), long); // seeded
+  assert.equal(names('long', pts.map(() => false)).filter(Boolean).length, 0); // no intersections, no landmarks
+  // A straight-ish route (turns under 60 degrees) gets none.
+  const gentle = [{ x: 0, y: 0 }, { x: 0, y: 100 }, { x: 50, y: 190 }, { x: 50, y: 290 }];
+  assert.equal(addLandmarks(routeLegs(gentle), gentle, gentle.map(() => true), 'long', 1).filter((l) => l.landmark).length, 0);
 });

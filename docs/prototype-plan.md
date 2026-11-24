@@ -56,10 +56,10 @@ Inputs: player position, tier (10 / 20 / 30 min). Target route length L = minute
 
 The route is a polyline of node points P0 ... Pn.
 
-1. **Split by tolerance.** From Pi, extend to the furthest Pj such that every point between them is within **tolerance (15 m to start)** of the straight line Pi to Pj. That is one leg; continue from Pj. A straight street is one leg; a curve that bulges past 15 m becomes two or more.
+1. **Split by tolerance.** From Pi, extend to the furthest Pj such that every point between them is within **tolerance (20 m to start)** of the straight line Pi to Pj. That is one leg; continue from Pj. A straight street is one leg; a curve that bulges past 20 m becomes two or more.
 2. **Clean up.** Merge legs shorter than 20 m into the next leg (kills jogs at offset intersections). Merge neighbouring legs that point the same compass direction.
 3. **Describe.** Direction = bearing of the leg's start to end, snapped to 8 compass points. Distance = length along the route (what the player actually walks) ÷ 0.75 m per pace, rounded to 10 paces.
-4. **Snap and landmarks.** Each waypoint (leg boundary) within 25 m of an intersection on the route moves to it. About half the waypoints get a seeded sea landmark, used in the text ("..., until you see a whirlpool." / "At the whirlpool, turn west for 200 paces.").
+4. **Snap and landmarks.** Each waypoint (leg boundary) within 50 m of an intersection on the route moves to it. Up to 1 / 2 / 3 waypoints (short / medium / long) get a seeded sea landmark, only at intersections where the route turns 60° or more, used in the text ("..., until you see a whirlpool." / "At the whirlpool, turn west for 200 paces.").
 5. **Text.** A few rotating templates ("Walk 300 paces northeast." / "Then 120 paces south." / "Bear west for 200 paces."), last leg ends "...and X marks the spot."
 
 Tolerance, snap distance, pace length, minimum leg, compass points, landmarks and template wording are constants in one file, and the route preview page has live tolerance and snap sliders and an 8/16 compass switch so Zach can tune it on his curvy streets.

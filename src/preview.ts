@@ -45,7 +45,7 @@ function draw() {
   if (!j) return;
   const pts = j.path.map((n) => ({ x: g.x[n], y: g.y[n] }));
   const junction = j.path.map((n) => g.adj[n].length >= 6); // 3+ streets meet
-  const legs = addLandmarks(routeLegs(pts, Number(tol.value), junction, Number(snap.value), points.checked ? 16 : 8), j.seed);
+  const legs = addLandmarks(routeLegs(pts, Number(tol.value), junction, Number(snap.value), points.checked ? 16 : 8), pts, junction, j.tier, j.seed);
   dirs.innerHTML = directionsText(legs).map((t) => `<li>${t}</li>`).join('');
   const legLines = legs
     .map((l, i) => {

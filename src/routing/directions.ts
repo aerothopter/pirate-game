@@ -1,11 +1,12 @@
 // Route → pirate compass directions (prototype-plan.md "Compass legs").
-import { mulberry32 } from './journey.ts';
+import { mulberry32, type Tier } from './journey.ts';
 
-export const TOLERANCE = 15; // m; a leg is straight while every route point stays this close to it
+export const TOLERANCE = 20; // m; a leg is straight while every route point stays this close to it
 export const PACE = 0.75; // m per pace
 export const MIN_LEG = 20; // m; shorter legs merge into the next one
-export const SNAP = 25; // m; a waypoint (leg boundary) moves to the nearest intersection on the route within this distance
-export const LANDMARK_CHANCE = 0.5; // chance each waypoint gets a landmark
+export const SNAP = 50; // m; a waypoint (leg boundary) moves to the nearest intersection on the route within this distance
+export const MAX_LANDMARKS: Record<Tier, number> = { short: 1, medium: 2, long: 3 };
+export const LANDMARK_TURN = 60; // degrees; landmarks only where the route turns at least this much
 export const COMPASS_POINTS: 8 | 16 = 8;
 const COMPASS_16 = [
   'north', 'north-northeast', 'northeast', 'east-northeast', 'east', 'east-southeast', 'southeast', 'south-southeast',
@@ -107,11 +108,20 @@ export const LANDMARKS: [string, string][] = [
   ['a lone stone pillar', 'the stone pillar'],
 ];
 
-/** Gives some waypoints (leg ends, never the treasure) a landmark, seeded and never repeated in a journey. */
-export function addLandmarks(legs: Leg[], seed: number): Leg[] {
+/**
+ * Gives up to MAX_LANDMARKS[tier] waypoints a landmark: only intersections where the route turns at least
+ * LANDMARK_TURN degrees (never the treasure). Seeded; no landmark repeats in a journey.
+ */
+export function addLandmarks(legs: Leg[], pts: Point[], junction: boolean[], tier: Tier, seed: number): Leg[] {
+  const heading = (l: Leg) => Math.atan2(pts[l.to].x - pts[l.from].x, pts[l.to].y - pts[l.from].y);
+  const eligible = legs.slice(0, -1).filter((l, i) => {
+    const turn = Math.abs(((heading(legs[i + 1]) - heading(l)) * 180) / Math.PI) % 360;
+    return junction[l.to] && Math.min(turn, 360 - turn) >= LANDMARK_TURN;
+  });
   const rand = mulberry32(seed);
   const pool = [...LANDMARKS];
-  for (const l of legs.slice(0, -1)) if (pool.length && rand() < LANDMARK_CHANCE) l.landmark = pool.splice(Math.floor(rand() * pool.length), 1)[0];
+  for (let n = 0; n < MAX_LANDMARKS[tier] && eligible.length; n++)
+    eligible.splice(Math.floor(rand() * eligible.length), 1)[0].landmark = pool.splice(Math.floor(rand() * pool.length), 1)[0];
   return legs;
 }
 
