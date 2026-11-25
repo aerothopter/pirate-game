@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addLandmarks, directionsText, LANDMARK_OFFSET, LANDMARKS, landmarkSpots, routeLegs } from '../../src/routing/directions.ts';
+import { addLandmarks, currentLeg, directionsText, LANDMARK_OFFSET, LANDMARKS, landmarkSpots, routeLegs } from '../../src/routing/directions.ts';
 import { LANDMARK_NAMES } from '../../src/landmarks.ts';
 
 test('a straight street is one leg', () => {
@@ -83,4 +83,13 @@ test('landmarkSpots: outside the turn, clear of the street; every landmark has a
   assert.ok(spot.x < 0 && spot.y > 100);
   assert.ok(Math.abs(Math.hypot(spot.x, spot.y - 100) - LANDMARK_OFFSET) < 1e-9);
   for (const [, short] of LANDMARKS) assert.ok(LANDMARK_NAMES.includes(short), short);
+});
+
+test('currentLeg: the leg nearest the player', () => {
+  const pts = [{ x: 0, y: 0 }, { x: 0, y: 100 }, { x: 100, y: 100 }];
+  const legs = routeLegs(pts);
+  assert.equal(legs.length, 2);
+  assert.equal(currentLeg(legs, pts, { x: 5, y: 20 }), 0);
+  assert.equal(currentLeg(legs, pts, { x: 70, y: 95 }), 1);
+  assert.equal(currentLeg(legs, pts, { x: 300, y: 300 }), 1); // past the end: still the last leg
 });

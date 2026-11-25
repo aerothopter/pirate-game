@@ -1,5 +1,6 @@
 // Route → pirate compass directions (prototype-plan.md "Compass legs").
-import { mulberry32, type Tier } from './journey.ts';
+import type { Graph } from './graph.ts';
+import { mulberry32, type Journey, type Tier } from './journey.ts';
 
 export const TOLERANCE = 20; // m; a leg is straight while every route point stays this close to it
 export const PACE = 0.75; // m per pace
@@ -163,4 +164,25 @@ export function directionsText(legs: Leg[]): string[] {
     if (l.landmark && i % 2 === 0 && i < legs.length - 1) line = `${line.slice(0, -1)}, until you see ${l.landmark[0]}.`;
     return i === legs.length - 1 ? `${line.slice(0, -1)}, and X marks the spot.` : line;
   });
+}
+
+/** A journey's route points, compass legs (with landmarks) and direction lines, as the game and the preview show them. */
+export function journeyLegs(g: Graph, j: Journey, tolerance = TOLERANCE, snap = SNAP, points = COMPASS_POINTS) {
+  const pts = j.path.map((n) => ({ x: g.x[n], y: g.y[n] }));
+  const junction = j.path.map((n) => g.adj[n].length >= 6); // 3+ streets meet
+  const legs = addLandmarks(routeLegs(pts, tolerance, junction, snap, points), pts, junction, j.tier, j.seed);
+  return { pts, legs, lines: directionsText(legs) };
+}
+
+/** Index of the leg whose straight segment (waypoint to waypoint) is nearest to `p`. */
+export function currentLeg(legs: Leg[], pts: Point[], p: Point) {
+  let best = 0, bestD = Infinity;
+  legs.forEach((l, i) => {
+    const [a, b] = [pts[l.from], pts[l.to]];
+    const [dx, dy] = [b.x - a.x, b.y - a.y];
+    const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+    const d = Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
+    if (d < bestD) [best, bestD] = [i, d];
+  });
+  return best;
 }
