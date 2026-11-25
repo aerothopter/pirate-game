@@ -7,6 +7,7 @@ import type { HomeMap } from './map/map.ts';
 import { currentLeg, journeyLegs, landmarkSpots } from './routing/directions.ts';
 import type { Graph } from './routing/graph.ts';
 import { planJourney, TIERS, type Journey, type Tier } from './routing/journey.ts';
+import { chestGold, consolationGold, DIG_RADIUS, pirateStash, progress, REPUTATION } from './rewards.ts';
 import { GLOW_RANGE } from './sea.ts';
 
 /** What survives a restart: the journey itself, its straight-line start distance (for giving up) and whether it has glowed yet. */
@@ -18,6 +19,7 @@ export interface ActiveJourney {
 
 const SAVE_KEY = 'journey';
 const LAST_SPOT_KEY = 'lastSpot';
+const PURSE_KEY = 'purse';
 
 const css = (el: HTMLElement, style: string) => ((el.style.cssText = style), el);
 const button = (label: string, onclick: () => void) => {
@@ -35,22 +37,35 @@ export async function createJourneyFlow(loc: LocationService, map: HomeMap, g: G
   let route: ReturnType<typeof journeyLegs> | undefined;
   let leg = 0;
   let mapOpen = false;
+  let confirmGiveUp = 0; // time of the first Give up tap; a second tap within 3 s confirms
+  const purse: { gold: number; rep: number } = JSON.parse((await Preferences.get({ key: PURSE_KEY })).value ?? '{"gold":0,"rep":0}');
 
   // HUD: top bar of buttons, a toast line, a signal flag; the map view is a full-screen parchment panel.
-  const top = css(document.createElement('div'), 'position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));display:flex;gap:6px');
+  // The HUD stacks in one fixed column, so rows never overlap whatever the label wrapping.
+  const hud = css(document.createElement('div'), 'position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:6px;pointer-events:none');
+  const top = css(document.createElement('div'), 'display:flex;gap:6px;pointer-events:auto');
   top.id = 'hud';
-  const toast = css(document.createElement('div'), 'position:fixed;left:8px;right:8px;top:calc(64px + env(safe-area-inset-top));font:15px system-ui;color:#fff;text-align:center;text-shadow:0 1px 3px #000');
+  const row2 = css(document.createElement('div'), 'display:flex;gap:6px;align-items:center;pointer-events:auto');
+  const purseEl = css(document.createElement('div'), 'flex:2;font:bold 16px system-ui;color:#3b2410;background:#f4e4c1cc;border-radius:10px;padding:10px 12px');
+  purseEl.id = 'purse';
+  const digBtn = button('Dig', dig);
+  digBtn.style.background = '#e8b84a';
+  row2.append(purseEl, digBtn);
+  const popup = css(document.createElement('div'), 'position:fixed;left:24px;right:24px;top:30%;display:none;flex-direction:column;gap:12px;padding:20px;border:3px solid #5b3a1a;border-radius:14px;background:#f4e4c1;font:18px Georgia,serif;color:#3b2410;text-align:center;box-shadow:0 6px 24px #0008');
+  popup.id = 'chest';
+  const toast = css(document.createElement('div'), 'font:15px system-ui;color:#fff;text-align:center;text-shadow:0 1px 3px #000');
   toast.id = 'toast';
-  const signal = css(document.createElement('div'), 'position:fixed;left:8px;top:calc(100px + env(safe-area-inset-top));font:bold 13px system-ui;padding:4px 8px;border-radius:6px;display:none');
+  const signal = css(document.createElement('div'), 'align-self:flex-start;font:bold 13px system-ui;padding:4px 8px;border-radius:6px;display:none');
   signal.id = 'signal';
-  const mapView = css(document.createElement('div'), 'position:fixed;inset:0;background:#f4e4c1;display:none;flex-direction:column;padding:calc(64px + env(safe-area-inset-top)) 12px 12px;box-sizing:border-box;font:16px Georgia,serif;color:#3b2410');
+  const mapView = css(document.createElement('div'), 'position:fixed;inset:0;background:#f4e4c1;display:none;flex-direction:column;padding:0 12px 12px;box-sizing:border-box;font:16px Georgia,serif;color:#3b2410');
   mapView.id = 'map-view';
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.style.cssText = 'flex:1;min-height:0;width:100%';
   const list = css(document.createElement('ol'), 'margin:8px 0 0;padding-left:24px;max-height:40%;overflow:auto');
   list.id = 'directions';
   mapView.append(svg, list);
-  document.body.append(mapView, top, toast, signal);
+  hud.append(top, row2, toast, signal);
+  document.body.append(mapView, hud, popup);
 
   let toastTimer = 0;
   const say = (text: string, ms = 4000) => {
@@ -62,6 +77,31 @@ export async function createJourneyFlow(loc: LocationService, map: HomeMap, g: G
   const here = (fix = loc.last) => fix && toMeters(map.origin, fix);
   const save = () => (active ? Preferences.set({ key: SAVE_KEY, value: JSON.stringify(active) }) : Preferences.remove({ key: SAVE_KEY }));
 
+  const renderPurse = () => (purseEl.textContent = `${purse.gold.toLocaleString('en-US')} gold · ${purse.rep} reputation`);
+  renderPurse();
+
+  function award(gold: number, rep: number, text: string) {
+    purse.gold += gold;
+    purse.rep += rep;
+    void Preferences.set({ key: PURSE_KEY, value: JSON.stringify(purse) });
+    renderPurse();
+    popup.replaceChildren(Object.assign(document.createElement('div'), { textContent: text }), button('Aye!', () => (popup.style.display = 'none')));
+    popup.style.display = 'flex';
+    show(undefined);
+    void save();
+  }
+
+  function dig() {
+    const fix = loc.last;
+    if (fix && fix.accuracy > LOST_SIGNAL) return say("The signal's too weak to dig.");
+    const p = here(), end = route?.pts.at(-1);
+    if (!p || !active || !end || Math.hypot(end.x - p.x, end.y - p.y) > DIG_RADIUS) return say('Nothing here but sand, matey.');
+    const tier = active.journey.tier;
+    const gold = chestGold(tier, Math.random);
+    void Haptics.impact({ style: ImpactStyle.Heavy }).catch(() => {});
+    award(gold, REPUTATION[tier], `You dug up ${gold.toLocaleString('en-US')} gold from ${pirateStash(Math.random)}! +${REPUTATION[tier]} reputation.`);
+  }
+
   function renderHud() {
     top.replaceChildren(
       ...(active
@@ -69,6 +109,9 @@ export async function createJourneyFlow(loc: LocationService, map: HomeMap, g: G
         : (Object.keys(TIERS) as Tier[]).map((t) => button(`${t[0].toUpperCase()}${t.slice(1)} (${TIERS[t]} min)`, () => start(t)))),
     );
     mapView.style.display = mapOpen && active ? 'flex' : 'none';
+    toast.style.color = mapOpen && active ? '#3b2410' : '#fff'; // readable on the parchment too
+    toast.style.textShadow = mapOpen && active ? 'none' : '0 1px 3px #000';
+    mapView.style.paddingTop = `${row2.getBoundingClientRect().bottom + 8}px`; // below the buttons
   }
 
   // Map view: route (dashed compass legs over the walked streets), current leg highlighted, ship and X.
@@ -115,9 +158,15 @@ export async function createJourneyFlow(loc: LocationService, map: HomeMap, g: G
   }
 
   function giveUp() {
-    show(undefined);
-    void save();
-    say('You abandoned the hunt.');
+    if (!active) return;
+    if (Date.now() - confirmGiveUp > 3000) {
+      confirmGiveUp = Date.now();
+      return say('Give up and dig where you stand? Tap Give up again.', 3000);
+    }
+    const p = here(), end = route!.pts.at(-1)!;
+    const share = progress(active.startDist, p ? Math.hypot(end.x - p.x, end.y - p.y) : Infinity);
+    const gold = consolationGold(active.journey.tier, share, Math.random);
+    award(gold, 0, `You dug where you stand and hauled up a small chest from the sea floor: ${gold.toLocaleString('en-US')} gold. (${Math.round(share * 100)}% of the way there.)`);
   }
 
   function onFix(fix?: Fix) {

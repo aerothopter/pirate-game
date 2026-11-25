@@ -8,7 +8,7 @@ declare global {
 }
 
 // Map meters to lat/lon around the baked origin (same flat projection as src/location/geo.ts).
-const teleport = (page: Page, p: Pt) =>
+export const teleport = (page: Page, p: Pt) =>
   page.evaluate(({ x, y }) => {
     const m = window as unknown as { __mock: { setPosition(p: { lat: number; lon: number }): void } };
     m.__mock.setPosition({ lat: 32.7678 + y / 111320, lon: -117.093 + x / (111320 * Math.cos((32.7678 * Math.PI) / 180)) });
@@ -38,6 +38,7 @@ test('start a journey, follow it, the treasure glows, and it survives a restart'
   await page.reload();
   await expect.poll(() => page.evaluate(() => window.__journey?.active?.journey.seed)).toBe(seed);
   await page.getByRole('button', { name: 'Give up' }).click();
+  await page.getByRole('button', { name: 'Give up' }).click();
   await expect(page.getByRole('button', { name: /^Long/ })).toBeVisible();
 });
 
@@ -57,4 +58,39 @@ test('weak and lost signal flags', async ({ page }) => {
   await expect(page.locator('#toast')).toContainText('too weak');
   await accuracy(5);
   await expect(page.locator('#signal')).toBeHidden();
+});
+
+test('dig: sand with no journey, a chest at the X, gold and reputation saved', async ({ page }, info) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Dig' }).click();
+  await expect(page.locator('#toast')).toHaveText('Nothing here but sand, matey.');
+  await page.getByRole('button', { name: /^Medium/ }).click();
+  const route = await page.evaluate(() => window.__journey.route!);
+  await page.getByRole('button', { name: 'Dig' }).click(); // at the start: too far
+  await expect(page.locator('#toast')).toHaveText('Nothing here but sand, matey.');
+  const x = route.pts.at(-1)!;
+  await teleport(page, { x: x.x + 4, y: x.y + 3 }); // 5 m off: inside the 10 m dig radius
+  await page.getByRole('button', { name: 'Dig' }).click();
+  await expect(page.locator('#chest')).toContainText(/You dug up [\d,]+ gold from .+'s \w+! \+2 reputation\./);
+  const gold = Number((await page.locator('#purse').textContent())!.match(/^([\d,]+) gold/)![1].replace(/,/g, ''));
+  expect(gold).toBeGreaterThanOrEqual(1600);
+  expect(gold).toBeLessThanOrEqual(2400);
+  await expect(page.locator('#purse')).toContainText('2 reputation');
+  await info.attach('chest', { body: await page.screenshot(), contentType: 'image/png' });
+  await page.getByRole('button', { name: 'Aye!' }).click();
+  await page.reload();
+  await expect(page.locator('#purse')).toHaveText(`${gold.toLocaleString('en-US')} gold · 2 reputation`);
+});
+
+test('give up pays a consolation chest by progress, no reputation', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /^Long/ }).click();
+  const route = await page.evaluate(() => window.__journey.route!);
+  const x = route.pts.at(-1)!;
+  await teleport(page, { x: x.x * 0.6, y: x.y * 0.6 }); // straight-line 40% closer than the start (origin)
+  await page.getByRole('button', { name: 'Give up' }).click();
+  await expect(page.locator('#toast')).toContainText('Tap Give up again');
+  await page.getByRole('button', { name: 'Give up' }).click();
+  await expect(page.locator('#chest')).toContainText(/small chest .*: [\d,]+ gold\. \(\d+% of the way there\.\)/);
+  await expect(page.locator('#purse')).toContainText('0 reputation');
 });
