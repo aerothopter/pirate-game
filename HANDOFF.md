@@ -4,7 +4,7 @@ Current state of the project, for whoever (human or AI) picks it up next. Update
 
 ## Status (2026-11-23)
 
-Pitch landed. Design doc and prototype plan written: `docs/design.md`, `docs/prototype-plan.md`. Prototype steps 1 to 5 merged; step 6 (sea view) is up for review, and step 8 (islands) is done on top of it (Zach chose islands before Android). Zach wants to finish steps 6 and 7 before tuning routing further.
+Pitch landed. Design doc and prototype plan written: `docs/design.md`, `docs/prototype-plan.md`. Prototype steps 1 to 6 and 8 merged (Zach chose islands before Android); step 7 (Android shell) is up for review. Routing tuning comes after step 7.
 
 Done:
 - Vite + TypeScript + three.js project. `src/main.ts` renders an empty sky-blue scene that resizes with the window.
