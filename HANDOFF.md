@@ -4,7 +4,7 @@ Current state of the project, for whoever (human or AI) picks it up next. Update
 
 ## Status (2026-11-23)
 
-Pitch landed. Design doc and prototype plan written: `docs/design.md`, `docs/prototype-plan.md`. Prototype steps 1 to 6 and 8 merged (Zach chose islands before Android); step 7 (Android shell) is up for review. Routing tuning comes after step 7.
+Pitch landed. Design doc and prototype plan written: `docs/design.md`, `docs/prototype-plan.md`. Prototype steps 1 to 6 and 8 merged (Zach chose islands before Android). Up for review, stacked in order: step 7 (Android shell, PR #9), step 9 (journey flow), step 10 (dig, rewards, give up). Routing tuning comes after Zach's first real walk.
 
 Done:
 - Vite + TypeScript + three.js project. `src/main.ts` renders an empty sky-blue scene that resizes with the window.
@@ -24,11 +24,11 @@ Done:
 - Sea view (`src/sea.ts`): toon water shader (world-space wave lines, fades to the sky), Kenney Pirate Kit ship (CC0, `public/models/`, toon-shaded) gliding toward the player's latest fix (1.5 s time constant, snaps on jumps over 50 m) and turning at most ~45°/s toward it (holds heading within 2 m), gentle bob, placeholder compass (white ring on the water around the ship with a triangle pointing north), orbit camera (drag/touch to orbit, pinch/scroll to zoom 20 to 90 m, no pan, never below the horizon), render loop capped at 30 fps. 7 draw calls, ~1.8k triangles. Overlay shows draw calls and triangles. Dev builds expose `window.__sea` for tests and broadcast the ship's position, which `preview.html` draws as a live orange dot when both are open in the same browser.
 - Islands (`src/islands.ts`, `src/landmarks.ts`): procedural low-poly island per baked island seed (sand rim, grass top, 1 to 2 trees, a hill for peaks; radius 18 to 30 m), built when within ~160 m, faded out from 120 to 150 m, freed beyond 200 m. One draw call each (merged geometry, vertex colours, toon ramp). The ship docks 5 m off the edge when the player is inside an island. Placeholder models for all 12 sea landmarks; `landmarkSpots()` in directions.ts puts each 20 m off its corner on the outside of the turn. Treasure glow: a golden column of light at the treasure spot, fading in from 50 m (`GLOW_RANGE` in sea.ts), gentle pulse; no haptic yet (PR 9). Until the journey flow lands, `preview.html` sends its current journey's landmarks and treasure spot to the game tab (dev only).
 - Android (`android/`, `docs/android.md`): Capacitor Android project with fine/coarse location permissions and portrait lock. `npm run sync` then `npx cap open android`. Not built in the cloud (no Android SDK there); first build happens on Zach's PC.
+- Journey flow (`src/journey-flow.ts`): HUD bar at the top (Short / Medium / Long; during a journey Map/Ship and Give up), parchment map view (route, compass legs, current leg in red, ship dot, X, directions list with the current line highlighted), toasts (uncharted, no course, waiting for GPS). Treasure glow plus one haptic buzz within 50 m. Weak-signal flag above 30 m accuracy; above 50 m the ship holds, the flag says paused and journeys can't start. The active journey and the last treasure spot are saved with `@capacitor/preferences` (localStorage on the web), so a restart resumes. `currentLeg()` and `journeyLegs()` in directions.ts. The preview no longer sends landmarks to the game tab (the game has real journeys now); the live ship dot stays.
 - Playwright tests: `npm run e2e` (config in `playwright.config.ts`, specs in `tests/e2e/`, Pixel 7 viewport, starts the dev server itself).
 
 Not done (on purpose):
 - iOS project. Run `npx cap add ios` when the cloud Mac build is set up.
-- Journey flow, dig, rewards. Next, per the prototype plan.
 - Supabase / multiplayer.
 
 ## Open questions
@@ -41,4 +41,4 @@ Not done (on purpose):
 
 ## Next steps
 
-Follow `docs/prototype-plan.md`: PR 7 (Android shell) is up; Zach is installing Android Studio and running it on the emulator per `docs/android.md`. Then PR 9 (journey flow).
+Follow `docs/prototype-plan.md`: review and merge the stacked PRs in order (Android shell, journey flow, dig and rewards). Zach installs Android Studio and runs it on the emulator per `docs/android.md`. Then step 11: the first real walk.
