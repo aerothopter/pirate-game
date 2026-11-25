@@ -42,6 +42,18 @@ test('start a journey, follow it, the treasure glows, and it survives a restart'
   await expect(page.getByRole('button', { name: /^Long/ })).toBeVisible();
 });
 
+test('a journey saved on an older map bake is dropped', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /^Short/ }).click();
+  await page.evaluate(() => {
+    const key = 'CapacitorStorage.journey'; // where @capacitor/preferences keeps it on the web
+    localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), mapNodes: 1 }));
+  });
+  await page.reload();
+  await expect(page.getByRole('button', { name: /^Short/ })).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('CapacitorStorage.journey'))).toBeNull();
+});
+
 test('weak and lost signal flags', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('button', { name: /^Short/ })).toBeVisible();

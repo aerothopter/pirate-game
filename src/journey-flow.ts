@@ -15,6 +15,8 @@ export interface ActiveJourney {
   journey: Journey;
   startDist: number;
   glowed: boolean;
+  /** Node count of the map it was planned on; a re-baked map changes it. */
+  mapNodes: number;
 }
 
 const SAVE_KEY = 'journey';
@@ -149,7 +151,7 @@ export async function createJourneyFlow(loc: LocationService, map: HomeMap, g: G
     if (!j) return say('No course found from here. Try another length.');
     lastSpot = j.spot;
     void Preferences.set({ key: LAST_SPOT_KEY, value: String(j.spot) });
-    show({ journey: j, startDist: Math.hypot(g.x[j.spot] - p.x, g.y[j.spot] - p.y), glowed: false });
+    show({ journey: j, startDist: Math.hypot(g.x[j.spot] - p.x, g.y[j.spot] - p.y), glowed: false, mapNodes: map.nodes.length });
     void save();
     mapOpen = true; // open on the directions first
     renderHud();
@@ -192,9 +194,12 @@ export async function createJourneyFlow(loc: LocationService, map: HomeMap, g: G
   }
 
   loc.subscribe(onFix);
-  // shortcut: a saved journey stores graph node ids, so re-baking the map invalidates it; clear saves when the map changes once there are testers.
+  // A saved journey stores graph node ids, so one saved before a map re-bake is dropped.
   const saved = (await Preferences.get({ key: SAVE_KEY })).value;
-  show(saved ? (JSON.parse(saved) as ActiveJourney) : undefined);
+  const resumed = saved ? (JSON.parse(saved) as ActiveJourney) : undefined;
+  const valid = resumed && resumed.mapNodes === map.nodes.length && resumed.journey.path.every((n) => n < map.nodes.length);
+  show(valid ? resumed : undefined);
+  if (resumed && !valid) void save();
   return {
     get active() {
       return active;
