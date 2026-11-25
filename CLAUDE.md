@@ -69,5 +69,6 @@ public/               static assets copied as-is
 .claude/skills/       third-party Claude skills (see AI tooling)
 .mcp.json             MCP servers for Claude Code
 capacitor.config.ts   native app id, name, web dir
-android/, ios/        native projects, created by `npx cap add` (not yet added)
+android/              native Android project (`npx cap add android`); run guide in docs/android.md
+ios/                  not yet added (needs a cloud Mac)
 ```

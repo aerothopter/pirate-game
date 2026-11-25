@@ -4,7 +4,7 @@ Current state of the project, for whoever (human or AI) picks it up next. Update
 
 ## Status (2026-11-23)
 
-Pitch landed. Design doc and prototype plan written: `docs/design.md`, `docs/prototype-plan.md`. Prototype steps 1 to 5 merged; step 6 (sea view) is up for review, and step 8 (islands) is done on top of it (Zach chose islands before Android). Zach wants to finish steps 6 and 7 before tuning routing further.
+Pitch landed. Design doc and prototype plan written: `docs/design.md`, `docs/prototype-plan.md`. Prototype steps 1 to 6 and 8 merged (Zach chose islands before Android); step 7 (Android shell) is up for review. Routing tuning comes after step 7.
 
 Done:
 - Vite + TypeScript + three.js project. `src/main.ts` renders an empty sky-blue scene that resizes with the window.
@@ -23,10 +23,11 @@ Done:
 - Route preview (dev only): `npm run dev`, open `/preview.html`. Streets, islands (green = real place, tan = fill), Short/Medium/Long buttons draw a route from home with numbered legs, the directions list, and live tolerance and snap sliders and an 8/16 compass switch.
 - Sea view (`src/sea.ts`): toon water shader (world-space wave lines, fades to the sky), Kenney Pirate Kit ship (CC0, `public/models/`, toon-shaded) gliding toward the player's latest fix (1.5 s time constant, snaps on jumps over 50 m) and turning at most ~45°/s toward it (holds heading within 2 m), gentle bob, placeholder compass (white ring on the water around the ship with a triangle pointing north), orbit camera (drag/touch to orbit, pinch/scroll to zoom 20 to 90 m, no pan, never below the horizon), render loop capped at 30 fps. 7 draw calls, ~1.8k triangles. Overlay shows draw calls and triangles. Dev builds expose `window.__sea` for tests and broadcast the ship's position, which `preview.html` draws as a live orange dot when both are open in the same browser.
 - Islands (`src/islands.ts`, `src/landmarks.ts`): procedural low-poly island per baked island seed (sand rim, grass top, 1 to 2 trees, a hill for peaks; radius 18 to 30 m), built when within ~160 m, faded out from 120 to 150 m, freed beyond 200 m. One draw call each (merged geometry, vertex colours, toon ramp). The ship docks 5 m off the edge when the player is inside an island. Placeholder models for all 12 sea landmarks; `landmarkSpots()` in directions.ts puts each 20 m off its corner on the outside of the turn. Treasure glow: a golden column of light at the treasure spot, fading in from 50 m (`GLOW_RANGE` in sea.ts), gentle pulse; no haptic yet (PR 9). Until the journey flow lands, `preview.html` sends its current journey's landmarks and treasure spot to the game tab (dev only).
+- Android (`android/`, `docs/android.md`): Capacitor Android project with fine/coarse location permissions and portrait lock. `npm run sync` then `npx cap open android`. Not built in the cloud (no Android SDK there); first build happens on Zach's PC.
 - Playwright tests: `npm run e2e` (config in `playwright.config.ts`, specs in `tests/e2e/`, Pixel 7 viewport, starts the dev server itself).
 
 Not done (on purpose):
-- Native platform folders. Run `npx cap add android` on the PC when ready (needs Android Studio installed to open it). Run `npx cap add ios` when the cloud Mac build is set up.
+- iOS project. Run `npx cap add ios` when the cloud Mac build is set up.
 - Journey flow, dig, rewards. Next, per the prototype plan.
 - Supabase / multiplayer.
 
@@ -40,4 +41,4 @@ Not done (on purpose):
 
 ## Next steps
 
-Follow `docs/prototype-plan.md`: next is PR 7 (Android shell). Zach: install Android Studio first. Then PR 9 (journey flow).
+Follow `docs/prototype-plan.md`: PR 7 (Android shell) is up; Zach is installing Android Studio and running it on the emulator per `docs/android.md`. Then PR 9 (journey flow).
