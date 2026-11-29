@@ -152,6 +152,42 @@ export function landmarkSpots(legs: Leg[], pts: Point[]) {
   });
 }
 
+export const ISLAND_EVERY = 250; // m of route between procedural journey islands
+export const ISLAND_OFFSET = 50; // m off the route to an island's centre
+export const ISLAND_CLEAR = 15; // m; an island's edge stays this far from every street on the route
+
+/**
+ * Procedural islands along a journey (design 4.2): one every ISLAND_EVERY m of route, ISLAND_OFFSET m to a seeded side,
+ * kept clear of the whole route and of `avoid` points (landmarks, other islands) by `radius(seed)` + ISLAND_CLEAR.
+ * Returns map meters and each island's seed.
+ */
+export function islandSpots(pts: Point[], seed: number, radius: (seed: number) => number, avoid: Point[] = []) {
+  const rand = mulberry32(seed ^ 0x51a7d);
+  const out: (Point & { seed: number })[] = [];
+  let next = ISLAND_EVERY / 2;
+  let along = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const [a, b] = [pts[i - 1], pts[i]];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    for (; next <= along + len; next += ISLAND_EVERY) {
+      const t = (next - along) / (len || 1);
+      const [ux, uy] = [(b.x - a.x) / (len || 1), (b.y - a.y) / (len || 1)];
+      const s = rand() < 0.5 ? 1 : -1, isle = (rand() * 2 ** 31) | 0, r = radius(isle);
+      for (const side of [s, -s]) {
+        const p = { x: a.x + (b.x - a.x) * t - uy * side * (ISLAND_OFFSET + r - 18), y: a.y + (b.y - a.y) * t + ux * side * (ISLAND_OFFSET + r - 18) };
+        const clear = pts.every((q, k) => k === 0 || segDist(p, pts[k - 1], q) >= r + ISLAND_CLEAR) &&
+          [...avoid, ...out].every((q) => Math.hypot(q.x - p.x, q.y - p.y) >= r + 40);
+        if (clear) {
+          out.push({ ...p, seed: isle });
+          break;
+        }
+      }
+    }
+    along += len;
+  }
+  return out;
+}
+
 const TEMPLATES = [
   (p: number, d: string) => `Then ${p} paces ${d}.`,
   (p: number, d: string) => `Bear ${d} for ${p} paces.`,

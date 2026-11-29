@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addLandmarks, currentLeg, directionsText, LANDMARK_OFFSET, LANDMARKS, landmarkSpots, routeLegs } from '../../src/routing/directions.ts';
+import { addLandmarks, currentLeg, directionsText, islandSpots, LANDMARK_OFFSET, LANDMARKS, landmarkSpots, routeLegs } from '../../src/routing/directions.ts';
 import { LANDMARK_NAMES } from '../../src/landmarks.ts';
 
 test('a straight street is one leg', () => {
@@ -92,4 +92,16 @@ test('currentLeg: the leg nearest the player', () => {
   assert.equal(currentLeg(legs, pts, { x: 5, y: 20 }), 0);
   assert.equal(currentLeg(legs, pts, { x: 70, y: 95 }), 1);
   assert.equal(currentLeg(legs, pts, { x: 300, y: 300 }), 1); // past the end: still the last leg
+});
+
+test('islandSpots: one per stretch of route, clear of every street, seeded', () => {
+  const pts = [{ x: 0, y: 0 }, { x: 0, y: 600 }, { x: 600, y: 600 }];
+  const r = () => 25;
+  const spots = islandSpots(pts, 3, r);
+  assert.equal(spots.length, 5); // 1,200 m of route: at 125, 375, 625, 875, 1,125 m
+  const legA = (p: { x: number; y: number }) => Math.hypot(p.x, p.y - Math.max(0, Math.min(600, p.y)));
+  const legB = (p: { x: number; y: number }) => Math.hypot(p.x - Math.max(0, Math.min(600, p.x)), p.y - 600);
+  for (const s of spots) assert.ok(Math.min(legA(s), legB(s)) >= 25 + 15 - 1e-9, JSON.stringify(s));
+  assert.deepEqual(islandSpots(pts, 3, r), spots);
+  for (const n of islandSpots(pts, 3, r, spots)) assert.ok(spots.every((q) => Math.hypot(q.x - n.x, q.y - n.y) >= 65)); // kept off avoided spots
 });

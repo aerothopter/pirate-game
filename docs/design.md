@@ -55,7 +55,8 @@ Endless; no win state. Long-term hooks are upgrades and cosmetics (Later).
 - Islands are real places: POIs from OSM (parks, playgrounds, landmarks, etc.).
 - Where POIs are dense, keep at most one island per ~250 m cell, preferring the "best" POI type [default]. Where POIs are sparse (most of Zach's neighbourhood has one), add **fill islands** at random walkable spots, seeded so the same street always gets the same island, aiming for one island every 2 to 5 minutes of walking.
 - Island placement runs **ahead of time**, not on the device, so it can later be shared by all players. For the prototype it runs once on Zach's area and ships in the app (see 6).
-- Island looks are procedural from a seed (shape, height, colour, a tree or two). Cosmetic only; nothing to do on an island.
+- **POI islands are static:** always on the sea at their real places. **Fill islands come with a journey, like landmarks** (Zach, 2026-11-29): between journeys the sea shows only real places; a journey adds procedural islands along its route, one about every 250 m, 50 m to a seeded side and kept clear of every street on the route and of landmarks and other islands. A treasure buried at a fill island keeps that island. (The baked fill islands still serve as treasure spots.)
+- Island looks are procedural from a seed: a wobbly sand beach, an off-centre grassy top, 2 to 4 leaning palms with drooping fronds and coconuts, rocks along the shore, sometimes a thatched hut (a hill for peaks). One draw call each. Cosmetic only; nothing to do on an island.
 - When the player stands inside an island's footprint, the ship is drawn "docked" at the island's edge.
 
 ### 4.3 Treasure spots

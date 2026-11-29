@@ -4,7 +4,8 @@ import { Preferences } from '@capacitor/preferences';
 import { toMeters, type LatLon } from './location/geo.ts';
 import { LOST_SIGNAL, WEAK_SIGNAL, type Fix, type LocationService } from './location/location-service.ts';
 import type { HomeMap } from './map/map.ts';
-import { currentLeg, journeyLegs, landmarkSpots } from './routing/directions.ts';
+import { currentLeg, islandSpots, journeyLegs, landmarkSpots } from './routing/directions.ts';
+import { islandRadius } from './islands.ts';
 import type { Graph } from './routing/graph.ts';
 import { planHomeJourney, planJourney, TIERS, type Journey, type Tier } from './routing/journey.ts';
 import { chestGold, consolationGold, DIG_RADIUS, MIN_MINUTES, MIN_PROGRESS, pirateStash, progress, REPUTATION } from './rewards.ts';
@@ -33,7 +34,7 @@ const button = (label: string, onclick: () => void) => {
 };
 
 interface SeaHooks {
-  setJourney(j?: { landmarks: { name: string; x: number; y: number }[]; treasure: { x: number; y: number } }): void;
+  setJourney(j?: { landmarks: { name: string; x: number; y: number }[]; islands: { name: string; x: number; y: number; seed: number; kind: string }[]; treasure: { x: number; y: number } }): void;
 }
 
 export async function createJourneyFlow(loc: LocationService, map: HomeMap, g: Graph, sea: SeaHooks) {
@@ -182,10 +183,20 @@ export async function createJourneyFlow(loc: LocationService, map: HomeMap, g: G
     list.innerHTML = lines.map((t, i) => `<li${i === leg ? ' class="current" style="font-weight:bold;color:#c0392b"' : ''}>${t}</li>`).join('');
   }
 
+  // What the sea shows for a journey: landmarks, the treasure's fill island (if any), and procedural islands along the way.
+  const poiSpots = map.islands.filter((i) => i.kind !== 'fill');
+  function journeyProps(j: Journey, r: NonNullable<typeof route>) {
+    const landmarks = landmarkSpots(r.legs, r.pts);
+    const home = map.islands.find((i) => i.id === j.islandId && i.kind === 'fill');
+    const treasureIsle = home ? [{ ...home, name: home.id }] : [];
+    const along = islandSpots(r.pts, j.seed, islandRadius, [...landmarks, ...poiSpots, ...treasureIsle]).map((p, k) => ({ ...p, name: `journey ${k}`, kind: 'fill' }));
+    return { landmarks, islands: [...treasureIsle, ...along], treasure: r.pts.at(-1)! };
+  }
+
   function show(a: ActiveJourney | undefined) {
     active = a;
     route = a && journeyLegs(g, a.journey);
-    sea.setJourney(route && { landmarks: landmarkSpots(route.legs, route.pts), treasure: route.pts.at(-1)! });
+    sea.setJourney(a && route && journeyProps(a.journey, route));
     if (!a) mapOpen = false;
     renderHud();
     onFix(loc.last);
