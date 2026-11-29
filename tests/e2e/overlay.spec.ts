@@ -19,3 +19,16 @@ test('a thrown error appears in the log', async ({ page }) => {
   await expect(page.locator('#error-log')).toContainText('kaboom');
   await expect(page.locator('#error-log')).toContainText('rejected kaboom');
 });
+
+test('debug stats minimize and show, remembered across a restart', async ({ page }) => {
+  await page.goto('/');
+  const overlay = page.locator('#debug-overlay');
+  await expect(overlay.getByText('N100')).toBeVisible();
+  await overlay.getByRole('button', { name: 'Show or hide debug stats' }).click();
+  await expect(overlay.getByText('N100')).toBeHidden();
+  await page.reload();
+  await expect(overlay.getByRole('button', { name: 'Show or hide debug stats' })).toHaveText('Debug ▴');
+  await expect(overlay.getByText('N100')).toBeHidden();
+  await overlay.getByRole('button', { name: 'Show or hide debug stats' }).click();
+  await expect(overlay.getByText('N100')).toBeVisible();
+});

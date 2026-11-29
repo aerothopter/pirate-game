@@ -12,6 +12,7 @@ Branch `claude/project-thread-eo9ful`, built on `claude/dig-rewards`. From the p
 - Chest fanfare: lid opens, coin burst, gold count-up, three buzzes.
 - Giving up under 20% progress or 5 minutes pays nothing.
 - Walks ~25% shorter (1.0 m/s effective pace), landmarks at 45°+ turns, up to 2/4/6 per tier, 8 new landmark models (20 total).
+- Debug overlay has a minimize/show toggle (top of the panel), remembered per device.
 - Not done (not in design, need Zach's approval): background GPS, audio/TTS cues, steering the walk toward home, procedural islands as landmarks, pedometer steps, hints for gold.
 
 ## Status (2026-11-23)
