@@ -1,12 +1,12 @@
 // The journey loop (design.md 3, prototype step 9): pick a walk, follow the directions, the treasure glows near the end.
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { Preferences } from '@capacitor/preferences';
-import { toMeters } from './location/geo.ts';
+import { toMeters, type LatLon } from './location/geo.ts';
 import { LOST_SIGNAL, WEAK_SIGNAL, type Fix, type LocationService } from './location/location-service.ts';
 import type { HomeMap } from './map/map.ts';
 import { currentLeg, journeyLegs, landmarkSpots } from './routing/directions.ts';
 import type { Graph } from './routing/graph.ts';
-import { planJourney, TIERS, type Journey, type Tier } from './routing/journey.ts';
+import { planHomeJourney, planJourney, TIERS, type Journey, type Tier } from './routing/journey.ts';
 import { chestGold, consolationGold, DIG_RADIUS, MIN_MINUTES, MIN_PROGRESS, pirateStash, progress, REPUTATION } from './rewards.ts';
 import { GLOW_RANGE } from './sea.ts';
 
@@ -23,6 +23,7 @@ export interface ActiveJourney {
 
 const SAVE_KEY = 'journey';
 const LAST_SPOT_KEY = 'lastSpot';
+const HOME_KEY = 'home';
 const PURSE_KEY = 'purse';
 
 const css = (el: HTMLElement, style: string) => ((el.style.cssText = style), el);
@@ -58,7 +59,11 @@ export async function createJourneyFlow(loc: LocationService, map: HomeMap, g: G
   const rose = css(document.createElement('div'), 'width:48px;height:48px;border-radius:50%;border:3px solid #5b3a1a;background:#f4e4c1;flex:none;box-sizing:border-box');
   rose.id = 'map-compass';
   rose.innerHTML = `<svg viewBox="-24 -24 48 48" width="100%" height="100%" style="display:block"><polygon points="0,-19 5,0 -5,0" fill="#c0392b"/><polygon points="0,19 5,0 -5,0" fill="#5b3a1a"/><text y="-8" font-size="9" font-weight="bold" fill="#fff" text-anchor="middle" dominant-baseline="central">N</text></svg>`;
-  row2.append(purseEl, digBtn, rose);
+  // Set home / Go home (design 4.6): the first tap saves where you stand, the second charts the way back with a treasure there.
+  let home: LatLon | undefined = JSON.parse((await Preferences.get({ key: HOME_KEY })).value ?? 'null') ?? undefined;
+  const homeBtn = button('', () => (home ? start('home') : setHome()));
+  homeBtn.id = 'home';
+  row2.append(purseEl, homeBtn, digBtn, rose);
   const popup = css(document.createElement('div'), 'position:fixed;left:24px;right:24px;top:30%;display:none;flex-direction:column;gap:12px;padding:20px;border:3px solid #5b3a1a;border-radius:14px;background:#f4e4c1;font:18px Georgia,serif;color:#3b2410;text-align:center;box-shadow:0 6px 24px #0008');
   popup.id = 'chest';
   const toast = css(document.createElement('div'), 'font:15px system-ui;color:#fff;text-align:center;text-shadow:0 1px 3px #000');
@@ -153,6 +158,8 @@ export async function createJourneyFlow(loc: LocationService, map: HomeMap, g: G
         : (Object.keys(TIERS) as Tier[]).map((t) => button(`${t[0].toUpperCase()}${t.slice(1)} (${TIERS[t]} min)`, () => start(t)))),
     );
     mapView.style.display = rose.style.display = mapOpen && active ? 'flex' : 'none';
+    homeBtn.textContent = home ? 'Go home' : 'Set home';
+    homeBtn.style.display = active ? 'none' : '';
     toast.style.color = mapOpen && active ? '#3b2410' : '#fff'; // readable on the parchment too
     toast.style.textShadow = mapOpen && active ? 'none' : '0 1px 3px #000';
     mapView.style.paddingTop = `${row2.getBoundingClientRect().bottom + 8}px`; // below the buttons
@@ -184,21 +191,38 @@ export async function createJourneyFlow(loc: LocationService, map: HomeMap, g: G
     onFix(loc.last);
   }
 
-  function start(tier: Tier) {
+  function setHome() {
+    const fix = loc.last;
+    if (!fix) return say('Waiting for a GPS fix...');
+    if (fix.accuracy > LOST_SIGNAL) return say('The signal is too weak to mark home.');
+    home = { lat: fix.lat, lon: fix.lon };
+    void Preferences.set({ key: HOME_KEY, value: JSON.stringify(home) });
+    renderHud();
+    say('Home port marked! Tap Go home when ye want the way back.');
+  }
+
+  function start(tier: Tier | 'home') {
     const p = here();
     if (!p) return say('Waiting for a GPS fix...');
     if (loc.last!.accuracy > LOST_SIGNAL) return say('The signal is too weak to chart a course.');
-    const j = planJourney(g, map.islands, p, tier, (Math.random() * 2 ** 31) | 0, Number.isNaN(lastSpot) ? undefined : lastSpot);
+    const seed = (Math.random() * 2 ** 31) | 0;
+    const j = tier === 'home' ? planHomeJourney(g, p, toMeters(map.origin, home!), seed) : planJourney(g, map.islands, p, tier, seed, Number.isNaN(lastSpot) ? undefined : lastSpot);
     if (j === 'uncharted') return say('Uncharted waters! Journeys only start near the baked map area.');
-    if (!j) return say('No course found from here. Try another length.');
-    lastSpot = j.spot;
-    void Preferences.set({ key: LAST_SPOT_KEY, value: String(j.spot) });
+    if (j === 'home') return say("Ye're already home, matey.");
+    if (!j) return say(tier === 'home' ? 'No course home found from here.' : 'No course found from here. Try another length.');
+    if (tier === 'home') {
+      home = undefined; // used up: the next tap marks a new home
+      void Preferences.remove({ key: HOME_KEY });
+    } else {
+      lastSpot = j.spot;
+      void Preferences.set({ key: LAST_SPOT_KEY, value: String(j.spot) });
+    }
     show({ journey: j, startDist: Math.hypot(g.x[j.spot] - p.x, g.y[j.spot] - p.y), glowed: false, mapNodes: map.nodes.length, startedAt: Date.now() });
     void save();
     mapOpen = true; // open on the directions first
     renderHud();
     renderMap();
-    say('A treasure map! Follow the directions.');
+    say(tier === 'home' ? 'The way home! Treasure awaits at yer home port.' : 'A treasure map! Follow the directions.');
   }
 
   function giveUp() {

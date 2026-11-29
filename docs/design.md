@@ -87,6 +87,12 @@ All offline, on the device. No Google Maps or OSM API calls at runtime. Full alg
 - **Driving speed, spoofing, safety warnings:** not handled now.
 - **App open only:** the prototype tracks location only while the app is open and on screen. Background tracking and the "you're close" push notification are Later.
 
+### 4.6 The walk home (Zach, 2026-11-29)
+
+- Between journeys a **Set home** button saves where the player stands (lat/lon, kept across restarts).
+- It then reads **Go home**: tapping it charts the plain shortest walkable route back to the street nearest home, as pirate directions with landmarks, with a treasure buried at home. The chest's tier (short / medium / long reward) follows the route's length. Starting it uses up the saved home, so the next tap marks a new one.
+- Within 50 m of home: "Ye're already home." Giving up works as for any journey.
+
 ## 5. Systems
 
 ### 5.1 Currencies
@@ -143,7 +149,7 @@ No third-party SDK in the prototype. Instead: a global error and unhandled-promi
 - **Compass** on both views. Sea view: a big 3D brass compass at the bottom centre, a squat drum with an elongated diamond needle floating above it, lying flat on the ocean and pointing north. Tap it to switch the camera between following the phone's compass and staying put (dimmed while free). Map view: a small north-up rose by the Dig button.
 - **Sea view:** gold and reputation, map button, dig button, give-up button (during a journey).
 - **Map view:** the directions list and a ship button back to the sea view.
-- **Between journeys:** short / medium / long buttons.
+- **Between journeys:** short / medium / long buttons, and Set home / Go home.
 - Camera: third person behind the ship, turned to face where the phone faces (phone compass; Android only for now). Touch drag orbits, and the compass takes over again 3 s after letting go; limited pinch zoom.
 
 ## 8. Later (not in the prototype)

@@ -117,3 +117,29 @@ test('giving up right away pays nothing', async ({ page }) => {
   await expect(page.locator('#chest')).toContainText('nothing down there but sand');
   await expect(page.locator('#purse')).toHaveText('0 gold · 0 reputation');
 });
+
+test('set home, then go home charts a route back with the treasure at home', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Set home' }).click();
+  await expect(page.getByRole('button', { name: 'Go home' })).toBeVisible();
+  await page.getByRole('button', { name: 'Go home' }).click();
+  await expect(page.locator('#toast')).toContainText('already home');
+  // Walk somewhere: borrow a short journey's treasure spot, then drop that journey.
+  await page.getByRole('button', { name: /^Short/ }).click();
+  const away = await page.evaluate(() => window.__journey.route!.pts.at(-1)!);
+  await page.getByRole('button', { name: 'Give up' }).click();
+  await page.getByRole('button', { name: 'Give up' }).click();
+  await page.getByRole('button', { name: 'Aye!' }).click();
+  await page.reload(); // home survives a restart
+  await expect(page.getByRole('button', { name: 'Go home' })).toBeVisible();
+  await teleport(page, away); // after the reload: the mock starts at its default spot again
+  await page.getByRole('button', { name: 'Go home' }).click();
+  await expect(page.locator('#directions li').last()).toContainText('X marks the spot');
+  const x = await page.evaluate(() => window.__journey.route!.pts.at(-1)!);
+  expect(Math.hypot(x.x, x.y)).toBeLessThan(50); // treasure at home (the mock's start)
+  await page.getByRole('button', { name: 'Ship' , exact: true }).click();
+  await page.getByRole('button', { name: 'Give up' }).click();
+  await page.getByRole('button', { name: 'Give up' }).click();
+  await page.getByRole('button', { name: 'Aye!' }).click();
+  await expect(page.getByRole('button', { name: 'Set home' })).toBeVisible(); // used up
+});

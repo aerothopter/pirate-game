@@ -139,3 +139,21 @@ export function planJourney(
   }
   return null;
 }
+
+export const HOME_MIN = 50; // m; closer than this to home there's nothing to walk
+
+/**
+ * The walk home (design 5.6): the plain shortest route from the player to the street nearest home, treasure at the end.
+ * Tier (reward) by length, using the same minutes-at-WALK_SPEED scale as journeys. 'uncharted' if either end is off the map,
+ * 'home' if already there, null if no route.
+ */
+export function planHomeJourney(g: Graph, player: { x: number; y: number }, home: { x: number; y: number }, seed: number): Journey | 'uncharted' | 'home' | null {
+  const [a, b] = [nearestNode(g, player.x, player.y), nearestNode(g, home.x, home.y)];
+  if (a.d > SNAP || b.d > SNAP) return 'uncharted';
+  if (dist(g, a.node, b.node) < HOME_MIN) return 'home';
+  const path = astar(g, a.node, b.node);
+  if (!path) return null;
+  const length = pathLength(g, path);
+  const tier = (Object.keys(TIERS) as Tier[]).find((t) => length <= TIERS[t] * 60 * WALK_SPEED * (1 + BAND)) ?? 'long';
+  return { seed, tier, start: a.node, spot: b.node, path, length };
+}
