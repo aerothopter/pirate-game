@@ -85,7 +85,7 @@ All offline, on the device. No Google Maps or OSM API calls at runtime. Full alg
 - **Indoors:** fine if the signal is good.
 - **Outside the baked area** (prototype only): "Uncharted waters" message; journeys can't start.
 - **Driving speed, spoofing, safety warnings:** not handled now.
-- **App open only:** the prototype tracks location only while the app is open and on screen. Background tracking and the "you're close" push notification are Later.
+- **Background GPS (testing, Zach 2026-11-29):** on the phone, location keeps updating with the app in the background or the screen off (`@capacitor-community/background-geolocation`; on Android a foreground service with a persistent "Pirate Game is following your walk" notification). Rendering still stops while backgrounded, so the battery cost is GPS only. The "you're close" push notification is still Later.
 
 ### 4.6 The walk home (Zach, 2026-11-29)
 

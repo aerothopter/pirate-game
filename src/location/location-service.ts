@@ -1,5 +1,5 @@
-import { Capacitor } from '@capacitor/core';
-import { Geolocation } from '@capacitor/geolocation';
+import { Capacitor, registerPlugin } from '@capacitor/core';
+import type { BackgroundGeolocationPlugin } from '@capacitor-community/background-geolocation';
 import { MockSource } from './mock-source.ts';
 import { attachMockControls } from './mock-controls.ts';
 
@@ -27,15 +27,23 @@ const toFix = (p: { coords: { latitude: number; longitude: number; accuracy: num
   time: p.timestamp,
 });
 
-/** Real GPS on Android/iOS via the Capacitor plugin. */
+const BackgroundGeolocation = registerPlugin<BackgroundGeolocationPlugin>('BackgroundGeolocation');
+
+/**
+ * Real GPS on Android/iOS, kept running with the app in the background or the screen off (design 4.5).
+ * On Android that takes a foreground service, which shows a persistent notification while the watcher runs.
+ */
 export class DeviceSource implements LocationSource {
   private id?: Promise<string>;
   start(onFix: (fix: Fix) => void, onError: (err: unknown) => void) {
-    this.id = Geolocation.watchPosition({ enableHighAccuracy: true }, (p, err) => (p ? onFix(toFix(p)) : onError(err)));
+    this.id = BackgroundGeolocation.addWatcher(
+      { backgroundTitle: 'Pirate Game is following your walk', backgroundMessage: 'Your ship keeps sailing while the screen is off.', requestPermissions: true, stale: false },
+      (p, err) => (p ? onFix({ lat: p.latitude, lon: p.longitude, accuracy: p.accuracy, time: p.time ?? Date.now() }) : onError(err)),
+    );
     this.id.catch(onError);
   }
   stop() {
-    this.id?.then((id) => Geolocation.clearWatch({ id }));
+    this.id?.then((id) => BackgroundGeolocation.removeWatcher({ id }));
   }
 }
 
