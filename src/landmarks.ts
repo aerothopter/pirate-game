@@ -104,3 +104,16 @@ const MODELS: Record<string, () => THREE.BufferGeometry[]> = {
 
 export const landmarkGeometry = (name: string) => merge((MODELS[name] ?? MODELS['the stone pillar'])());
 export const LANDMARK_NAMES = Object.keys(MODELS);
+
+const radii = new Map<string, number>();
+/** A landmark model's footprint radius (farthest vertex from its centre, across the water), m at full size. */
+export function landmarkRadius(name: string) {
+  if (!radii.has(name)) {
+    const g = landmarkGeometry(name), p = g.attributes.position;
+    let r = 0;
+    for (let i = 0; i < p.count; i++) r = Math.max(r, Math.hypot(p.getX(i), p.getZ(i)));
+    g.dispose();
+    radii.set(name, r);
+  }
+  return radii.get(name)!;
+}

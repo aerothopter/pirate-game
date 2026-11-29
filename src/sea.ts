@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createProps, islandGeometry, islandRadius, merge, part } from './islands.ts';
-import { landmarkGeometry } from './landmarks.ts';
+import { landmarkGeometry, landmarkRadius } from './landmarks.ts';
 import { DIG_RADIUS } from './rewards.ts';
 import { toMeters } from './location/geo.ts';
 import type { HomeMap } from './map/map.ts';
@@ -118,6 +118,10 @@ export function createSea(renderer: THREE.WebGLRenderer, loc: LocationService, m
   // Map y is north; three.js z is -north.
   const props = createProps(scene, ramp);
   // Real places (POI islands) are always there; fill islands come with a journey (setJourney), like landmarks.
+  // Landmarks sit on the street, so the ship steers around them like an island; sea features shrink less than the ship.
+  const landmarkProp = (l: { name: string; x: number; y: number }) => {
+    return { name: l.name, x: l.x, z: -l.y, get dock() { return landmarkRadius(l.name) * Math.sqrt(shipScale); }, build: () => landmarkGeometry(l.name).scale(Math.sqrt(shipScale), Math.sqrt(shipScale), Math.sqrt(shipScale)) };
+  };
   const islandProp = (i: { name: string; x: number; y: number; seed: number; kind: string }) => ({ name: `island ${i.name}`, x: i.x, z: -i.y, dock: islandRadius(i.seed), build: () => islandGeometry(i) });
   const poi = map.islands.filter((i) => i.kind !== 'fill').map((i) => islandProp({ ...i, name: i.name ?? i.id }));
   props.set(poi);
@@ -219,7 +223,7 @@ export function createSea(renderer: THREE.WebGLRenderer, loc: LocationService, m
     },
     /** The current journey's islands, landmark models and treasure glow, at map positions (x east, y north). */
     setJourney(j?: { landmarks: { name: string; x: number; y: number }[]; islands?: { name: string; x: number; y: number; seed: number; kind: string }[]; treasure: { x: number; y: number } }) {
-      props.set([...poi, ...(j?.islands ?? []).map(islandProp), ...(j?.landmarks ?? []).map((l) => ({ name: l.name, x: l.x, z: -l.y, dock: 0, build: () => landmarkGeometry(l.name).scale(Math.sqrt(shipScale), Math.sqrt(shipScale), Math.sqrt(shipScale)) }))]); // sea features shrink less than the ship
+      props.set([...poi, ...(j?.islands ?? []).map(islandProp), ...(j?.landmarks ?? []).map(landmarkProp)]);
       treasure = j && new THREE.Vector3(j.treasure.x, 0, -j.treasure.y);
       if (treasure) glow.position.copy(treasure);
     },
