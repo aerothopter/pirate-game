@@ -1,13 +1,13 @@
 // Route → pirate compass directions (prototype-plan.md "Compass legs").
 import type { Graph } from './graph.ts';
-import { mulberry32, type Journey, type Tier } from './journey.ts';
+import { mulberry32, type Journey } from './journey.ts';
 
 export const TOLERANCE = 20; // m; a leg is straight while every route point stays this close to it
 export const PACE = 0.75; // m per pace
 export const MIN_LEG = 20; // m; shorter legs merge into the next one
 export const SNAP = 50; // m; a waypoint (leg boundary) moves to the nearest intersection on the route within this distance
-export const MAX_LANDMARKS: Record<Tier, number> = { short: 2, medium: 4, long: 6 };
-export const LANDMARK_TURN = 45; // degrees; landmarks only where the route turns at least this much
+// Landmark chance for a leg by its paces (Zach, 2026-11-29): none under 100, half from 100 to 200, always over 200.
+export const landmarkChance = (paces: number) => (paces > 200 ? 1 : paces >= 100 ? 0.5 : 0);
 export const COMPASS_POINTS: 8 | 16 = 8;
 const COMPASS_16 = [
   'north', 'north-northeast', 'northeast', 'east-northeast', 'east', 'east-southeast', 'southeast', 'south-southeast',
@@ -118,19 +118,14 @@ export const LANDMARKS: [string, string][] = [
 ];
 
 /**
- * Gives up to MAX_LANDMARKS[tier] waypoints a landmark: only intersections where the route turns at least
- * LANDMARK_TURN degrees (never the treasure). Seeded; no landmark repeats in a journey.
+ * Gives a leg's end waypoint a landmark with landmarkChance(paces), never the treasure. Seeded; no landmark
+ * repeats in a journey (a journey with more landmark legs than LANDMARKS gets one of each).
  */
-export function addLandmarks(legs: Leg[], pts: Point[], junction: boolean[], tier: Tier, seed: number): Leg[] {
-  const heading = (l: Leg) => Math.atan2(pts[l.to].x - pts[l.from].x, pts[l.to].y - pts[l.from].y);
-  const eligible = legs.slice(0, -1).filter((l, i) => {
-    const turn = Math.abs(((heading(legs[i + 1]) - heading(l)) * 180) / Math.PI) % 360;
-    return junction[l.to] && Math.min(turn, 360 - turn) >= LANDMARK_TURN;
-  });
+export function addLandmarks(legs: Leg[], seed: number): Leg[] {
   const rand = mulberry32(seed);
   const pool = [...LANDMARKS];
-  for (let n = 0; n < MAX_LANDMARKS[tier] && eligible.length; n++)
-    eligible.splice(Math.floor(rand() * eligible.length), 1)[0].landmark = pool.splice(Math.floor(rand() * pool.length), 1)[0];
+  for (const l of legs.slice(0, -1))
+    if (pool.length && rand() < landmarkChance(l.paces)) l.landmark = pool.splice(Math.floor(rand() * pool.length), 1)[0];
   return legs;
 }
 
@@ -146,7 +141,8 @@ export function landmarkSpots(legs: Leg[], pts: Point[]) {
       return { x: (q.x - p.x) / d, y: (q.y - p.y) / d };
     };
     const [u, v] = [unit(pts[l.from]), unit(pts[legs[i + 1].to])];
-    const out = { x: -(u.x + v.x), y: -(u.y + v.y) };
+    // No turn (straight on): the "outside" is undefined, so put it off to the right of the walk.
+    const out = Math.hypot(u.x + v.x, u.y + v.y) < 0.1 ? { x: -u.y, y: u.x } : { x: -(u.x + v.x), y: -(u.y + v.y) };
     const n = Math.hypot(out.x, out.y) || 1;
     return [{ name: l.landmark[1], x: p.x + (out.x / n) * LANDMARK_OFFSET, y: p.y + (out.y / n) * LANDMARK_OFFSET }];
   });
@@ -214,7 +210,7 @@ export function directionsText(legs: Leg[]): string[] {
 export function journeyLegs(g: Graph, j: Journey, tolerance = TOLERANCE, snap = SNAP, points = COMPASS_POINTS) {
   const pts = j.path.map((n) => ({ x: g.x[n], y: g.y[n] }));
   const junction = j.path.map((n) => g.adj[n].length >= 6); // 3+ streets meet
-  const legs = addLandmarks(routeLegs(pts, tolerance, junction, snap, points), pts, junction, j.tier, j.seed);
+  const legs = addLandmarks(routeLegs(pts, tolerance, junction, snap, points), j.seed);
   return { pts, legs, lines: directionsText(legs) };
 }
 

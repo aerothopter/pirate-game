@@ -11,7 +11,7 @@ Branch `claude/project-thread-eo9ful`, built on `claude/dig-rewards`. From the p
 - Dig radius 25 m, glow at exactly the dig radius (measured from the player, not the docked ship).
 - Chest fanfare: lid opens, coin burst, gold count-up, three buzzes.
 - Giving up under 20% progress or 5 minutes pays nothing.
-- Walks ~25% shorter (1.0 m/s effective pace), landmarks at 45°+ turns, up to 2/4/6 per tier, 8 new landmark models (20 total).
+- Walks ~25% shorter (1.0 m/s effective pace), landmarks by leg length (always over 200 paces, 50% from 100 to 200, none under 100; no cap, no turn rule), 8 new landmark models (20 total).
 - Debug overlay has a minimize/show toggle (top of the panel), remembered per device.
 - Islands redone (design 4.2): POI islands static, fill islands placed per journey along the route (`islandSpots` in directions.ts), richer models (palms, rocks, huts) in islands.ts.
 - Set home / Go home (design 4.6) and background GPS (design 4.5), both approved by Zach 2026-11-29.
