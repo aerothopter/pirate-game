@@ -34,8 +34,8 @@ Every feature must serve these.
 2. Pick a journey: **short, medium or long** (10 / 20 / 30 minutes one way, so 20 / 40 / 60 minutes round trip; the walk home is self-guided and may be shorter).
 3. The game picks a treasure spot and generates a wandering route to it, then turns the route into pirate directions (compass legs in paces).
 4. The player pockets the phone and walks, checking the **map view** (directions) or the **sea view** (ship) now and then.
-5. Within **150 m** the treasure's island comes into view. Within **50 m** the treasure glows: a column of golden light into the sky (and a haptic buzz).
-6. Within **10 m** the dig succeeds: a chest pops up with gold, reputation, and the name of the pirate who buried it ("You dug up 8,000 gold from Redbeard's Stash!").
+5. Within **300 m** the treasure's island comes into view on the horizon. Within **25 m** (the dig radius) the treasure glows: a column of golden light into the sky (and a haptic buzz).
+6. Within **25 m** the dig succeeds: a chest pops up with gold, reputation, and the name of the pirate who buried it ("You dug up 8,000 gold from Redbeard's Stash!").
 7. **Give up** at any time: the player digs where they stand and gets a smaller chest (see 5.4).
 
 Endless; no win state. Long-term hooks are upgrades and cosmetics (Later).
@@ -45,8 +45,9 @@ Endless; no win state. Long-term hooks are upgrades and cosmetics (Later).
 ### 4.1 Position and scale
 
 - The ship sits at the player's real position, 1:1. **1 world unit = 1 real meter [default]**, in a flat local frame (east/north meters) centred on the baked map's origin. At 3 km the flat-earth error is negligible.
+- **The ship is drawn at 1:10** (with the camera and wave pattern scaled to match) so walking pace reads as sailing (playtest 2026-11-28: the ship looked far too slow). Islands keep their size, so they loom large; landmarks shrink by √(ship scale). A debug-overlay button cycles 1:1 / 1:3 / 1:10 for playtests.
 - The ship glides toward the player's latest GPS fix (smoothing out GPS jitter) and turns gradually, about 45° a second, to face where it's sailing. Within 2 m of the fix it holds its heading.
-- **Islands appear within 150 m** of the player and fade out beyond it. All distances in this doc are tunable constants in one file.
+- **Islands appear within 300 m** of the player, fading in out of the haze on the horizon. All distances in this doc are tunable constants in one file.
 - After moving, the ship teleports to wherever the player is now. No location history is stored.
 
 ### 4.2 Islands
@@ -54,7 +55,8 @@ Endless; no win state. Long-term hooks are upgrades and cosmetics (Later).
 - Islands are real places: POIs from OSM (parks, playgrounds, landmarks, etc.).
 - Where POIs are dense, keep at most one island per ~250 m cell, preferring the "best" POI type [default]. Where POIs are sparse (most of Zach's neighbourhood has one), add **fill islands** at random walkable spots, seeded so the same street always gets the same island, aiming for one island every 2 to 5 minutes of walking.
 - Island placement runs **ahead of time**, not on the device, so it can later be shared by all players. For the prototype it runs once on Zach's area and ships in the app (see 6).
-- Island looks are procedural from a seed (shape, height, colour, a tree or two). Cosmetic only; nothing to do on an island.
+- **POI islands are static:** always on the sea at their real places. **Fill islands come with a journey, like landmarks** (Zach, 2026-11-29): between journeys the sea shows only real places; a journey adds procedural islands along its route, one about every 250 m, 50 m to a seeded side and kept clear of every street on the route and of landmarks and other islands. A treasure buried at a fill island keeps that island. (The baked fill islands still serve as treasure spots.)
+- Island looks are procedural from a seed: a wobbly sand beach, an off-centre grassy top, 2 to 4 leaning palms with drooping fronds and coconuts, rocks along the shore, sometimes a thatched hut (a hill for peaks). One draw call each. Cosmetic only; nothing to do on an island.
 - When the player stands inside an island's footprint, the ship is drawn "docked" at the island's edge.
 
 ### 4.3 Treasure spots
@@ -74,7 +76,7 @@ All offline, on the device. No Google Maps or OSM API calls at runtime. Full alg
 - The route is turned into **compass legs**: "Walk 300 paces northeast." A leg stays one straight line as long as the street never strays more than a **tunable tolerance (start at 20 m)** from it; past that, the leg splits in two. Curvy streets therefore become two or three legs.
 - We trust the player not to cut through private property or climb buildings; the directions are a guide, not a fence.
 - Each leg starts at a **waypoint**. A waypoint within **50 m** (tunable) of a street intersection on the route snaps to it, since intersections are where people take their bearings.
-- **Sea landmarks** mark some waypoints: only at an intersection where the route turns at least **60°**, at most **1 / 2 / 3** per short / medium / long journey, seeded, never repeated in one journey: jagged rocks, a pod of dolphins, a whirlpool, the eagle's nest in the dead tree, a shipwreck, a sea arch, and so on. The directions use them: "Walk 170 paces east, until you see the eagle's nest in the dead tree." or "At the jagged rocks, turn south for 490 paces." The sea view shows a placeholder model for each, 20 m off the corner on the outside of the turn.
+- **Sea landmarks** mark some waypoints: only at an intersection where the route turns at least **45°**, at most **2 / 4 / 6** per short / medium / long journey, seeded, never repeated in one journey. 20 kinds: jagged rocks, a pod of dolphins, a whirlpool, the eagle's nest in the dead tree, a shipwreck, a sea arch, a giant clam, a sea serpent, an old lighthouse, the skull rock, a message in a bottle, a giant octopus, a waterspout, and so on (playtest: landmarks were the most fun part). The directions use them: "Walk 170 paces east, until you see the eagle's nest in the dead tree." or "At the jagged rocks, turn south for 490 paces." The sea view shows a placeholder model for each, 20 m off the corner on the outside of the turn.
 - **8-point compass** (N, NE, E...) and **1 pace = 0.75 m**, rounded to 10 paces **[default]**. A 16-point compass is a switch in the route preview, to compare.
 - Riddles ("follow the ghost ship until the sun rises") and hand-drawn map fragments are Later.
 
@@ -84,7 +86,13 @@ All offline, on the device. No Google Maps or OSM API calls at runtime. Full alg
 - **Indoors:** fine if the signal is good.
 - **Outside the baked area** (prototype only): "Uncharted waters" message; journeys can't start.
 - **Driving speed, spoofing, safety warnings:** not handled now.
-- **App open only:** the prototype tracks location only while the app is open and on screen. Background tracking and the "you're close" push notification are Later.
+- **Background GPS (testing, Zach 2026-11-29):** on the phone, location keeps updating with the app in the background or the screen off (`@capacitor-community/background-geolocation`; on Android a foreground service with a persistent "Pirate Game is following your walk" notification). Rendering still stops while backgrounded, so the battery cost is GPS only. The "you're close" push notification is still Later.
+
+### 4.6 The walk home (Zach, 2026-11-29)
+
+- Between journeys a **Set home** button saves where the player stands (lat/lon, kept across restarts).
+- It then reads **Go home**: tapping it charts the plain shortest walkable route back to the street nearest home, as pirate directions with landmarks, with a treasure buried at home. The chest's tier (short / medium / long reward) follows the route's length. Starting it uses up the saved home, so the next tap marks a new one.
+- Within 50 m of home: "Ye're already home." Giving up works as for any journey.
 
 ## 5. Systems
 
@@ -99,17 +107,17 @@ The pitch's upgrade pacing (1st upgrade = 1 short walk; 2nd = 2 short or 1 mediu
 
 | Journey | Route length | Base gold | Reputation |
 |---|---|---|---|
-| Short | ~800 m (10 min) | 1,000 | 1 |
-| Medium | ~1,550 m (20 min) | 2,000 | 2 |
-| Long | ~2,350 m (30 min) | 4,000 | 4 |
+| Short | ~600 m (10 min) | 1,000 | 1 |
+| Medium | ~1,200 m (20 min) | 2,000 | 2 |
+| Long | ~1,800 m (30 min) | 4,000 | 4 |
 
-Each chest rolls ×0.8 to ×1.2 of base gold. Later upgrade costs would go 1,000, 2,000, 4,000, 8,000, 16,000... Route length assumes 1.3 m/s walking pace, ±15%.
+Each chest rolls ×0.8 to ×1.2 of base gold. Later upgrade costs would go 1,000, 2,000, 4,000, 8,000, 16,000... Route length assumes an effective 1.0 m/s while playing (1.3 m/s walking, slowed by stops to check the phone; playtest 2026-11-28 walks ran long), ±15%.
 
 ### 5.3 Digging
 
-- Dig button always shows. Dig works within **10 m** of the treasure spot (tunable; phone GPS is typically 3 to 10 m outdoors, so this may need loosening after a real walk).
+- Dig button always shows. Dig works within **25 m** of the treasure spot (tunable; loosened from 10 m after the first walks). The glow shows at exactly the same range, so glowing means you can dig.
 - Too far, or no journey: "Nothing here but sand, matey." No hot/cold hints (Later upgrade).
-- Success: haptic, chest popup with gold, reputation and a generated pirate name (built from historical-pirate-style parts: "Redbeard's Stash", "Calico Anne's Hoard").
+- Success: fanfare (the lid flies open, coins burst out, the gold counts up, three heavy buzzes), chest popup with gold, reputation and a generated pirate name (built from historical-pirate-style parts: "Redbeard's Stash", "Calico Anne's Hoard").
 
 ### 5.4 Giving up (the only failure)
 
@@ -117,7 +125,7 @@ You may take a wrong turn and never find the way back, so giving up must still p
 
 - **Progress** = 1 − (straight-line distance to treasure now ÷ straight-line distance at the start), clamped to 0..1. Example: started 1 km away, now 0.3 km away, progress 70%.
 - The player digs where they stand and gets a smaller chest from the sea floor worth a random **progress/2 to progress** of the full chest (35% to 70% in the example).
-- **[default]** Progress counts as at least 20%, so even a walk that went the wrong way pays 10 to 20%. Consolation chests give **no reputation**, so reputation means "found it".
+- Giving up **under 20% of the way or under 5 minutes** after starting pays nothing (Zach, playtest 2026-11-28). Consolation chests give **no reputation**, so reputation means "found it".
 
 ### 5.5 Save data
 
@@ -139,10 +147,11 @@ No third-party SDK in the prototype. Instead: a global error and unhandled-promi
 
 ## 7. HUD (prototype)
 
-- **Sea view:** gold and reputation, small compass, map button, dig button, give-up button (during a journey).
+- **Compass** on both views. Sea view: a big 3D brass compass at the bottom centre, a squat drum with an elongated diamond needle floating above it, lying flat on the ocean and pointing north. Tap it to switch the camera between following the phone's compass and staying put (dimmed while free). Map view: a small north-up rose by the Dig button.
+- **Sea view:** gold and reputation, map button, dig button, give-up button (during a journey).
 - **Map view:** the directions list and a ship button back to the sea view.
-- **Between journeys:** short / medium / long buttons.
-- Camera: third person, orbiting the ship with touch drag, limited pinch zoom.
+- **Between journeys:** short / medium / long buttons, and Set home / Go home.
+- Camera: third person behind the ship, turned to face where the phone faces (phone compass; Android only for now). Touch drag orbits, and the compass takes over again 3 s after letting go; limited pinch zoom.
 
 ## 8. Later (not in the prototype)
 

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chestGold, consolationGold, pirateStash, progress, PROGRESS_FLOOR } from '../../src/rewards.ts';
+import { chestGold, consolationGold, pirateStash, progress } from '../../src/rewards.ts';
 import { mulberry32 } from '../../src/routing/journey.ts';
 
 test('chest gold stays within ×0.8 to ×1.2 of base, in tens', () => {
@@ -13,19 +13,25 @@ test('chest gold stays within ×0.8 to ×1.2 of base, in tens', () => {
   assert.equal(chestGold('short', () => 0.999999), 1200);
 });
 
-test('progress: design example, clamped, floored', () => {
+test('progress: design example, clamped', () => {
   assert.ok(Math.abs(progress(1000, 300) - 0.7) < 1e-9);
   assert.equal(progress(1000, 0), 1);
-  assert.equal(progress(1000, 1500), PROGRESS_FLOOR); // walked away
-  assert.equal(progress(0, 10), PROGRESS_FLOOR); // no division by zero
+  assert.equal(progress(1000, 1500), 0); // walked away
+  assert.equal(progress(0, 10), 0); // no division by zero
 });
 
 test('consolation gold: progress/2 to progress of a full chest', () => {
   const rand = mulberry32(2);
   for (let i = 0; i < 200; i++) {
-    const g = consolationGold('short', 0.7, rand);
+    const g = consolationGold('short', 0.7, 10, rand);
     assert.ok(g >= 800 * 0.35 - 10 && g <= 1200 * 0.7 + 10, String(g));
   }
+});
+
+test('consolation gold: nothing under 20% of the way or 5 minutes', () => {
+  assert.equal(consolationGold('long', 0.19, 30, Math.random), 0);
+  assert.equal(consolationGold('long', 0.9, 4.9, Math.random), 0);
+  assert.ok(consolationGold('long', 0.2, 5, Math.random) > 0);
 });
 
 test('pirate stash names', () => {

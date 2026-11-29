@@ -40,7 +40,22 @@ export function createOverlay(loc: LocationService, map: Promise<HomeMap>): (ext
   );
   onLogChange(renderLog);
 
-  panel.append(stats);
+  // Minimize/show toggle, remembered on this device; minimized hides everything but the toggle (including buttons main.ts adds later).
+  const style = document.createElement('style');
+  style.textContent = '#debug-overlay.min > :not(.toggle) { display: none }';
+  document.head.append(style);
+  const toggle = btn('', () => {
+    const min = panel.classList.toggle('min');
+    toggle.textContent = min ? 'Debug ▴' : '▾';
+    try { localStorage.setItem('debugMin', min ? '1' : ''); } catch { /* private mode: just don't remember */ }
+  });
+  toggle.className = 'toggle';
+  toggle.setAttribute('aria-label', 'Show or hide debug stats');
+  let startMin = false;
+  try { startMin = !!localStorage.getItem('debugMin'); } catch { /* ignore */ }
+  panel.classList.toggle('min', startMin);
+  toggle.textContent = startMin ? 'Debug ▴' : '▾';
+  panel.append(toggle, document.createElement('br'), stats);
   const mock = loc.source;
   if (mock instanceof MockSource) {
     const jump = (x: number, y: number) => () => mock.setPosition(toLatLon(mock.pos, { x, y }));

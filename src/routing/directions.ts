@@ -6,8 +6,8 @@ export const TOLERANCE = 20; // m; a leg is straight while every route point sta
 export const PACE = 0.75; // m per pace
 export const MIN_LEG = 20; // m; shorter legs merge into the next one
 export const SNAP = 50; // m; a waypoint (leg boundary) moves to the nearest intersection on the route within this distance
-export const MAX_LANDMARKS: Record<Tier, number> = { short: 1, medium: 2, long: 3 };
-export const LANDMARK_TURN = 60; // degrees; landmarks only where the route turns at least this much
+export const MAX_LANDMARKS: Record<Tier, number> = { short: 2, medium: 4, long: 6 };
+export const LANDMARK_TURN = 45; // degrees; landmarks only where the route turns at least this much
 export const COMPASS_POINTS: 8 | 16 = 8;
 const COMPASS_16 = [
   'north', 'north-northeast', 'northeast', 'east-northeast', 'east', 'east-southeast', 'southeast', 'south-southeast',
@@ -107,6 +107,14 @@ export const LANDMARKS: [string, string][] = [
   ['a red buoy', 'the red buoy'],
   ['a sandbar', 'the sandbar'],
   ['a lone stone pillar', 'the stone pillar'],
+  ['a giant clam', 'the giant clam'],
+  ['a sea serpent', 'the sea serpent'],
+  ['an old lighthouse', 'the lighthouse'],
+  ['the skull rock', 'the skull rock'],
+  ['a message in a bottle', 'the bottle'],
+  ['a sunken anchor', 'the anchor'],
+  ['a giant octopus', 'the octopus'],
+  ['a waterspout', 'the waterspout'],
 ];
 
 /**
@@ -142,6 +150,42 @@ export function landmarkSpots(legs: Leg[], pts: Point[]) {
     const n = Math.hypot(out.x, out.y) || 1;
     return [{ name: l.landmark[1], x: p.x + (out.x / n) * LANDMARK_OFFSET, y: p.y + (out.y / n) * LANDMARK_OFFSET }];
   });
+}
+
+export const ISLAND_EVERY = 250; // m of route between procedural journey islands
+export const ISLAND_OFFSET = 50; // m off the route to an island's centre
+export const ISLAND_CLEAR = 15; // m; an island's edge stays this far from every street on the route
+
+/**
+ * Procedural islands along a journey (design 4.2): one every ISLAND_EVERY m of route, ISLAND_OFFSET m to a seeded side,
+ * kept clear of the whole route and of `avoid` points (landmarks, other islands) by `radius(seed)` + ISLAND_CLEAR.
+ * Returns map meters and each island's seed.
+ */
+export function islandSpots(pts: Point[], seed: number, radius: (seed: number) => number, avoid: Point[] = []) {
+  const rand = mulberry32(seed ^ 0x51a7d);
+  const out: (Point & { seed: number })[] = [];
+  let next = ISLAND_EVERY / 2;
+  let along = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const [a, b] = [pts[i - 1], pts[i]];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    for (; next <= along + len; next += ISLAND_EVERY) {
+      const t = (next - along) / (len || 1);
+      const [ux, uy] = [(b.x - a.x) / (len || 1), (b.y - a.y) / (len || 1)];
+      const s = rand() < 0.5 ? 1 : -1, isle = (rand() * 2 ** 31) | 0, r = radius(isle);
+      for (const side of [s, -s]) {
+        const p = { x: a.x + (b.x - a.x) * t - uy * side * (ISLAND_OFFSET + r - 18), y: a.y + (b.y - a.y) * t + ux * side * (ISLAND_OFFSET + r - 18) };
+        const clear = pts.every((q, k) => k === 0 || segDist(p, pts[k - 1], q) >= r + ISLAND_CLEAR) &&
+          [...avoid, ...out].every((q) => Math.hypot(q.x - p.x, q.y - p.y) >= r + 40);
+        if (clear) {
+          out.push({ ...p, seed: isle });
+          break;
+        }
+      }
+    }
+    along += len;
+  }
+  return out;
 }
 
 const TEMPLATES = [

@@ -2,6 +2,21 @@
 
 Current state of the project, for whoever (human or AI) picks it up next. Update at the end of every session.
 
+## Playtest 2 updates (2026-11-29)
+
+Branch `claude/project-thread-eo9ful`, built on `claude/dig-rewards`. From the playtest feedback doc (Claude Doc "Playtest feedback and notes"):
+- 3D compass at the bottom centre of the sea view (own mini scene and camera pass in `sea.ts`, replaces the ring on the water), north-up rose on the map view; tapping the 3D compass (`#compass-toggle`) toggles the camera following the phone's compass (`src/heading.ts`, `deviceorientationabsolute`, Android/Chromium only; iOS needs a permission prompt, not done).
+- Ship drawn at 1:10 (camera, compass ring and wave pattern scaled with it) so walking looks like sailing; debug overlay "Scale" button cycles 1:1 / 1:3 / 1:10, remembered per device.
+- Islands fade in at 300 m out of horizon haze (scene fog matches the water's); camera sits lower so the horizon is below the HUD.
+- Dig radius 25 m, glow at exactly the dig radius (measured from the player, not the docked ship).
+- Chest fanfare: lid opens, coin burst, gold count-up, three buzzes.
+- Giving up under 20% progress or 5 minutes pays nothing.
+- Walks ~25% shorter (1.0 m/s effective pace), landmarks at 45°+ turns, up to 2/4/6 per tier, 8 new landmark models (20 total).
+- Debug overlay has a minimize/show toggle (top of the panel), remembered per device.
+- Islands redone (design 4.2): POI islands static, fill islands placed per journey along the route (`islandSpots` in directions.ts), richer models (palms, rocks, huts) in islands.ts.
+- Set home / Go home (design 4.6) and background GPS (design 4.5), both approved by Zach 2026-11-29.
+- Not done (not in design, need Zach's approval): background GPS, audio/TTS cues, steering the walk toward home, procedural islands as landmarks, pedometer steps, hints for gold.
+
 ## Status (2026-11-23)
 
 Pitch landed. Design doc and prototype plan written: `docs/design.md`, `docs/prototype-plan.md`. Prototype steps 1 to 6 and 8 merged (Zach chose islands before Android). Up for review, stacked in order: step 7 (Android shell, PR #9), step 9 (journey flow), step 10 (dig, rewards, give up). Routing tuning comes after Zach's first real walk.
@@ -36,7 +51,7 @@ Not done (on purpose):
 
 - **Design defaults.** `docs/design.md` marks the choices Claude made with [default] (treasure amounts, reputation, give-up floor, crash logging, compass points, pace length). Zach to confirm or overrule; see its Open questions.
 - **App id.** `com.aerothopter.pirategame` is a placeholder. It can't change after the first store upload, so confirm it before then.
-- **Background GPS.** Zach wants GPS while the app is closed eventually. Needs a dedicated background plugin (the official one is foreground only), "Always" location permission on iOS, a foreground service plus a Play Console background location declaration on Android. Keep the location service swappable so this is a new source, not a rewrite.
+- **Background GPS.** In for testing (2026-11-29): `DeviceSource` uses `@capacitor-community/background-geolocation` (foreground service + notification on Android, `android.useLegacyBridge` in capacitor.config.ts). Before a store release: Play Console background-location declaration, ask for POST_NOTIFICATIONS on Android 13+ so the notification shows, and iOS Info.plist keys (NSLocationAlwaysAndWhenInUseUsageDescription, UIBackgroundModes location) when ios/ is added. `@capacitor/geolocation` is still installed but unused by game code.
 - **MCP servers on Windows.** `.mcp.json` uses plain `npx`. If Claude Code on the PC fails to start them, wrap as `"command": "cmd", "args": ["/c", "npx", ...]`.
 - **iOS build service.** Codemagic is the likely choice; not set up.
 

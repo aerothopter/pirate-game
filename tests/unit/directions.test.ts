@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addLandmarks, currentLeg, directionsText, LANDMARK_OFFSET, LANDMARKS, landmarkSpots, routeLegs } from '../../src/routing/directions.ts';
+import { addLandmarks, currentLeg, directionsText, islandSpots, LANDMARK_OFFSET, LANDMARKS, landmarkSpots, routeLegs } from '../../src/routing/directions.ts';
 import { LANDMARK_NAMES } from '../../src/landmarks.ts';
 
 test('a straight street is one leg', () => {
@@ -60,15 +60,15 @@ test('addLandmarks: sharp turns at intersections only, capped per tier, seeded, 
   const all = pts.map(() => true);
   const names = (tier: 'short' | 'medium' | 'long', junction = all, seed = 7) =>
     addLandmarks(routeLegs(pts), pts, junction, tier, seed).map((l) => l.landmark?.[0]);
-  assert.equal(names('short').filter(Boolean).length, 1);
-  assert.equal(names('medium').filter(Boolean).length, 2);
+  assert.equal(names('short').filter(Boolean).length, 2);
+  assert.equal(names('medium').filter(Boolean).length, 4);
   const long = names('long');
-  assert.equal(long.filter(Boolean).length, 3);
-  assert.equal(new Set(long.filter(Boolean)).size, 3);
+  assert.equal(long.filter(Boolean).length, 5); // all 5 corners: the cap of 6 is more than there are
+  assert.equal(new Set(long.filter(Boolean)).size, 5);
   assert.equal(long.at(-1), undefined); // never at the treasure
   assert.deepEqual(names('long'), long); // seeded
   assert.equal(names('long', pts.map(() => false)).filter(Boolean).length, 0); // no intersections, no landmarks
-  // A straight-ish route (turns under 60 degrees) gets none.
+  // A straight-ish route (turns under 45 degrees) gets none.
   const gentle = [{ x: 0, y: 0 }, { x: 0, y: 100 }, { x: 50, y: 190 }, { x: 50, y: 290 }];
   assert.equal(addLandmarks(routeLegs(gentle), gentle, gentle.map(() => true), 'long', 1).filter((l) => l.landmark).length, 0);
 });
@@ -92,4 +92,16 @@ test('currentLeg: the leg nearest the player', () => {
   assert.equal(currentLeg(legs, pts, { x: 5, y: 20 }), 0);
   assert.equal(currentLeg(legs, pts, { x: 70, y: 95 }), 1);
   assert.equal(currentLeg(legs, pts, { x: 300, y: 300 }), 1); // past the end: still the last leg
+});
+
+test('islandSpots: one per stretch of route, clear of every street, seeded', () => {
+  const pts = [{ x: 0, y: 0 }, { x: 0, y: 600 }, { x: 600, y: 600 }];
+  const r = () => 25;
+  const spots = islandSpots(pts, 3, r);
+  assert.equal(spots.length, 5); // 1,200 m of route: at 125, 375, 625, 875, 1,125 m
+  const legA = (p: { x: number; y: number }) => Math.hypot(p.x, p.y - Math.max(0, Math.min(600, p.y)));
+  const legB = (p: { x: number; y: number }) => Math.hypot(p.x - Math.max(0, Math.min(600, p.x)), p.y - 600);
+  for (const s of spots) assert.ok(Math.min(legA(s), legB(s)) >= 25 + 15 - 1e-9, JSON.stringify(s));
+  assert.deepEqual(islandSpots(pts, 3, r), spots);
+  for (const n of islandSpots(pts, 3, r, spots)) assert.ok(spots.every((q) => Math.hypot(q.x - n.x, q.y - n.y) >= 65)); // kept off avoided spots
 });

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import type { HomeMap } from '../../src/map/map.ts';
 import { astar, buildGraph, pathLength } from '../../src/routing/graph.ts';
-import { doublesBack, passesTreasureEarly, planJourney, TIERS, type Journey, type Tier } from '../../src/routing/journey.ts';
+import { doublesBack, passesTreasureEarly, planHomeJourney, planJourney, TIERS, type Journey, type Tier } from '../../src/routing/journey.ts';
 
 // 61×61 street grid, 50 m blocks, origin at the centre.
 const nodes: [number, number][] = [];
@@ -53,7 +53,7 @@ test('passesTreasureEarly: only the final approach may come within 50 m', () => 
 });
 
 const inBand = (j: Journey, tier: Tier) => {
-  const L = TIERS[tier] * 60 * 1.3;
+  const L = TIERS[tier] * 60 * 1.0; // WALK_SPEED in journey.ts
   assert.ok(Math.abs(j.length - L) <= 0.15 * L, `${tier} length ${j.length.toFixed(0)} vs ${L}`);
 };
 
@@ -89,4 +89,16 @@ test('baked map: journeys from home land in band, deterministic per seed, avoid 
       const again = planJourney(home, map.islands, { x: 0, y: 0 }, tier, seed, j.spot) as Journey;
       assert.notEqual(again.spot, j.spot);
     }
+});
+
+test('walk home: shortest route to the street nearest home, tier by length', () => {
+  const far = home.x.findIndex((x, n) => Math.hypot(x, home.y[n]) > 600); // a street over 600 m from home
+  const j = planHomeJourney(home, { x: home.x[far], y: home.y[far] }, { x: 0, y: 0 }, 1) as Journey;
+  assert.ok(j && typeof j === 'object');
+  assert.equal(j.path[0], j.start);
+  assert.equal(j.path.at(-1), j.spot);
+  assert.equal(j.length, pathLength(home, astar(home, j.start, j.spot)!));
+  assert.ok(j.length <= TIERS[j.tier] * 60 * 1.15 || j.tier === 'long');
+  assert.equal(planHomeJourney(home, { x: 10, y: 10 }, { x: 0, y: 0 }, 1), 'home');
+  assert.equal(planHomeJourney(home, { x: 0, y: 0 }, { x: 9000, y: 0 }, 1), 'uncharted');
 });

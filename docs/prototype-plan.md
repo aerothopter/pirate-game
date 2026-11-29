@@ -44,7 +44,7 @@ The part Zach flagged as the biggest technical risk. Short answer: yes, we can d
 
 ### Route (on device)
 
-Inputs: player position, tier (10 / 20 / 30 min). Target route length L = minutes × 60 × 1.3 m/s (about 780 / 1,560 / 2,340 m), accepted within ±15%. Everything runs on a seeded RNG stored with the journey, so a route is reproducible in tests and after a restart.
+Inputs: player position, tier (10 / 20 / 30 min). Target route length L = minutes × 60 × 1.0 m/s effective playing pace (about 600 / 1,200 / 1,800 m), accepted within ±15%. Everything runs on a seeded RNG stored with the journey, so a route is reproducible in tests and after a restart.
 
 1. Snap the player to the nearest graph node S (within 50 m, else "Uncharted waters").
 2. Candidate treasure spots T: island spot nodes and plain nodes (underwater) whose straight-line distance from S is between 0.35 L and 0.7 L, leaving room to wander. Pick island or underwater 50/50 when an island qualifies; never the last spot used.
@@ -59,7 +59,7 @@ The route is a polyline of node points P0 ... Pn.
 1. **Split by tolerance.** From Pi, extend to the furthest Pj such that every point between them is within **tolerance (20 m to start)** of the straight line Pi to Pj. That is one leg; continue from Pj. A straight street is one leg; a curve that bulges past 20 m becomes two or more.
 2. **Clean up.** Merge legs shorter than 20 m into the next leg (kills jogs at offset intersections). Merge neighbouring legs that point the same compass direction.
 3. **Describe.** Direction = bearing of the leg's start to end, snapped to 8 compass points. Distance = length along the route (what the player actually walks) ÷ 0.75 m per pace, rounded to 10 paces.
-4. **Snap and landmarks.** Each waypoint (leg boundary) within 50 m of an intersection on the route moves to it. Up to 1 / 2 / 3 waypoints (short / medium / long) get a seeded sea landmark, only at intersections where the route turns 60° or more, used in the text ("..., until you see a whirlpool." / "At the whirlpool, turn west for 200 paces.").
+4. **Snap and landmarks.** Each waypoint (leg boundary) within 50 m of an intersection on the route moves to it. Up to 2 / 4 / 6 waypoints (short / medium / long) get a seeded sea landmark, only at intersections where the route turns 45° or more, used in the text ("..., until you see a whirlpool." / "At the whirlpool, turn west for 200 paces.").
 5. **Text.** A few rotating templates ("Walk 300 paces northeast." / "Then 120 paces south." / "Bear west for 200 paces."), last leg ends "...and X marks the spot."
 
 Tolerance, snap distance, pace length, minimum leg, compass points, landmarks and template wording are constants in one file, and the route preview page has live tolerance and snap sliders and an 8/16 compass switch so Zach can tune it on his curvy streets.

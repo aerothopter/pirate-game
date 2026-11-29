@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 interface Pt { x: number; y: number }
 declare global {
   interface Window {
-    __journey: { active?: { journey: { tier: string; seed: number } }; route?: { pts: Pt[]; legs: { from: number; to: number }[] } };
+    __journey: { active?: { journey: { tier: string; seed: number }; startedAt?: number }; route?: { pts: Pt[]; legs: { from: number; to: number }[] } };
   }
 }
 
@@ -23,10 +23,11 @@ test('start a journey, follow it, the treasure glows, and it survives a restart'
   const route = await page.evaluate(() => window.__journey.route!);
   const seed = await page.evaluate(() => window.__journey.active!.journey.seed);
 
-  // Midway along the last leg: that leg is current, the treasure is within 50 m.
+  // On the last leg, 15 m short of the X: that leg is current, the treasure is within the 25 m dig radius.
   const last = route.legs.at(-1)!;
   const [a, b] = [route.pts[last.from], route.pts[last.to]];
-  await teleport(page, { x: (a.x * 0.2 + b.x * 0.8), y: (a.y * 0.2 + b.y * 0.8) });
+  const k = Math.min(1, 15 / Math.hypot(b.x - a.x, b.y - a.y));
+  await teleport(page, { x: b.x + (a.x - b.x) * k, y: b.y + (a.y - b.y) * k });
   await expect(page.locator('#directions li.current')).toHaveText(/X marks the spot/);
   await page.getByRole('button', { name: 'Ship' }).click();
   await expect(page.locator('#map-view')).toBeHidden();
@@ -81,7 +82,7 @@ test('dig: sand with no journey, a chest at the X, gold and reputation saved', a
   await page.getByRole('button', { name: 'Dig' }).click(); // at the start: too far
   await expect(page.locator('#toast')).toHaveText('Nothing here but sand, matey.');
   const x = route.pts.at(-1)!;
-  await teleport(page, { x: x.x + 4, y: x.y + 3 }); // 5 m off: inside the 10 m dig radius
+  await teleport(page, { x: x.x + 12, y: x.y + 16 }); // 20 m off: inside the 25 m dig radius
   await page.getByRole('button', { name: 'Dig' }).click();
   await expect(page.locator('#chest')).toContainText(/You dug up [\d,]+ gold from .+'s \w+! \+2 reputation\./);
   const gold = Number((await page.locator('#purse').textContent())!.match(/^([\d,]+) gold/)![1].replace(/,/g, ''));
@@ -100,9 +101,45 @@ test('give up pays a consolation chest by progress, no reputation', async ({ pag
   const route = await page.evaluate(() => window.__journey.route!);
   const x = route.pts.at(-1)!;
   await teleport(page, { x: x.x * 0.6, y: x.y * 0.6 }); // straight-line 40% closer than the start (origin)
+  await page.evaluate(() => (window.__journey.active!.startedAt = Date.now() - 6 * 60000)); // walked 6 minutes
   await page.getByRole('button', { name: 'Give up' }).click();
   await expect(page.locator('#toast')).toContainText('Tap Give up again');
   await page.getByRole('button', { name: 'Give up' }).click();
   await expect(page.locator('#chest')).toContainText(/small chest .*: [\d,]+ gold\. \(\d+% of the way there\.\)/);
   await expect(page.locator('#purse')).toContainText('0 reputation');
+});
+
+test('giving up right away pays nothing', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /^Short/ }).click();
+  await page.getByRole('button', { name: 'Give up' }).click();
+  await page.getByRole('button', { name: 'Give up' }).click();
+  await expect(page.locator('#chest')).toContainText('nothing down there but sand');
+  await expect(page.locator('#purse')).toHaveText('0 gold · 0 reputation');
+});
+
+test('set home, then go home charts a route back with the treasure at home', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Set home' }).click();
+  await expect(page.getByRole('button', { name: 'Go home' })).toBeVisible();
+  await page.getByRole('button', { name: 'Go home' }).click();
+  await expect(page.locator('#toast')).toContainText('already home');
+  // Walk somewhere: borrow a short journey's treasure spot, then drop that journey.
+  await page.getByRole('button', { name: /^Short/ }).click();
+  const away = await page.evaluate(() => window.__journey.route!.pts.at(-1)!);
+  await page.getByRole('button', { name: 'Give up' }).click();
+  await page.getByRole('button', { name: 'Give up' }).click();
+  await page.getByRole('button', { name: 'Aye!' }).click();
+  await page.reload(); // home survives a restart
+  await expect(page.getByRole('button', { name: 'Go home' })).toBeVisible();
+  await teleport(page, away); // after the reload: the mock starts at its default spot again
+  await page.getByRole('button', { name: 'Go home' }).click();
+  await expect(page.locator('#directions li').last()).toContainText('X marks the spot');
+  const x = await page.evaluate(() => window.__journey.route!.pts.at(-1)!);
+  expect(Math.hypot(x.x, x.y)).toBeLessThan(50); // treasure at home (the mock's start)
+  await page.getByRole('button', { name: 'Ship' , exact: true }).click();
+  await page.getByRole('button', { name: 'Give up' }).click();
+  await page.getByRole('button', { name: 'Give up' }).click();
+  await page.getByRole('button', { name: 'Aye!' }).click();
+  await expect(page.getByRole('button', { name: 'Set home' })).toBeVisible(); // used up
 });
