@@ -32,7 +32,6 @@ const button = (label: string, onclick: () => void) => {
 };
 
 interface SeaHooks {
-  followCompass: boolean;
   setJourney(j?: { landmarks: { name: string; x: number; y: number }[]; treasure: { x: number; y: number } }): void;
 }
 
@@ -55,21 +54,10 @@ export async function createJourneyFlow(loc: LocationService, map: HomeMap, g: G
   purseEl.id = 'purse';
   const digBtn = button('Dig', dig);
   digBtn.style.background = '#e8b84a';
-  // Compass rose on both views: turns with the sea camera, north-up on the map. Tap: follow the phone's compass or not.
-  const rose = css(document.createElement('button'), 'width:48px;height:48px;padding:0;border-radius:50%;border:3px solid #5b3a1a;background:#f4e4c1;flex:none');
-  rose.id = 'compass';
+  // North-up compass rose for the map view (the sea view has its 3D compass).
+  const rose = css(document.createElement('div'), 'width:48px;height:48px;border-radius:50%;border:3px solid #5b3a1a;background:#f4e4c1;flex:none;box-sizing:border-box');
+  rose.id = 'map-compass';
   rose.innerHTML = `<svg viewBox="-24 -24 48 48" width="100%" height="100%" style="display:block"><polygon points="0,-19 5,0 -5,0" fill="#c0392b"/><polygon points="0,19 5,0 -5,0" fill="#5b3a1a"/><text y="-8" font-size="9" font-weight="bold" fill="#fff" text-anchor="middle" dominant-baseline="central">N</text></svg>`;
-  const roseSvg = rose.firstElementChild as SVGElement;
-  const renderRose = () => {
-    rose.style.borderColor = sea.followCompass ? '#e8b84a' : '#5b3a1a';
-    rose.title = rose.ariaLabel = sea.followCompass ? 'Compass: camera follows where you face' : 'Compass: camera free';
-  };
-  rose.onclick = () => {
-    sea.followCompass = !sea.followCompass;
-    renderRose();
-    say(sea.followCompass ? 'The view turns with yer compass.' : 'The view stays put. Drag to look around.', 2500);
-  };
-  renderRose();
   row2.append(purseEl, digBtn, rose);
   const popup = css(document.createElement('div'), 'position:fixed;left:24px;right:24px;top:30%;display:none;flex-direction:column;gap:12px;padding:20px;border:3px solid #5b3a1a;border-radius:14px;background:#f4e4c1;font:18px Georgia,serif;color:#3b2410;text-align:center;box-shadow:0 6px 24px #0008');
   popup.id = 'chest';
@@ -164,7 +152,7 @@ export async function createJourneyFlow(loc: LocationService, map: HomeMap, g: G
         ? [button(mapOpen ? 'Ship' : 'Map', () => ((mapOpen = !mapOpen), renderHud(), renderMap())), button('Give up', giveUp)]
         : (Object.keys(TIERS) as Tier[]).map((t) => button(`${t[0].toUpperCase()}${t.slice(1)} (${TIERS[t]} min)`, () => start(t)))),
     );
-    mapView.style.display = mapOpen && active ? 'flex' : 'none';
+    mapView.style.display = rose.style.display = mapOpen && active ? 'flex' : 'none';
     toast.style.color = mapOpen && active ? '#3b2410' : '#fff'; // readable on the parchment too
     toast.style.textShadow = mapOpen && active ? 'none' : '0 1px 3px #000';
     mapView.style.paddingTop = `${row2.getBoundingClientRect().bottom + 8}px`; // below the buttons
@@ -266,9 +254,5 @@ export async function createJourneyFlow(loc: LocationService, map: HomeMap, g: G
     },
     start,
     giveUp,
-    /** Each frame: point the compass rose. `seaHeading` is where the sea camera looks, degrees clockwise from north. */
-    compass(seaHeading: number) {
-      roseSvg.style.transform = `rotate(${mapOpen && active ? 0 : -seaHeading}deg)`;
-    },
   };
 }

@@ -140,7 +140,7 @@ No third-party SDK in the prototype. Instead: a global error and unhandled-promi
 
 ## 7. HUD (prototype)
 
-- **Compass rose** on both views: on the sea view it turns with the camera, on the map it points up. Tap it to switch the camera between following the phone's compass and staying put.
+- **Compass** on both views. Sea view: a big 3D brass compass at the bottom centre, a squat drum with an elongated diamond needle floating above it, lying flat on the ocean and pointing north. Tap it to switch the camera between following the phone's compass and staying put (dimmed while free). Map view: a small north-up rose by the Dig button.
 - **Sea view:** gold and reputation, map button, dig button, give-up button (during a journey).
 - **Map view:** the directions list and a ship button back to the sea view.
 - **Between journeys:** short / medium / long buttons.

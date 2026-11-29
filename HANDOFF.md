@@ -5,7 +5,7 @@ Current state of the project, for whoever (human or AI) picks it up next. Update
 ## Playtest 2 updates (2026-11-29)
 
 Branch `claude/project-thread-eo9ful`, built on `claude/dig-rewards`. From the playtest feedback doc (Claude Doc "Playtest feedback and notes"):
-- Compass rose in the HUD on both views (`#compass`); tap toggles the camera following the phone's compass (`src/heading.ts`, `deviceorientationabsolute`, Android/Chromium only; iOS needs a permission prompt, not done).
+- 3D compass at the bottom centre of the sea view (own mini scene and camera pass in `sea.ts`, replaces the ring on the water), north-up rose on the map view; tapping the 3D compass (`#compass-toggle`) toggles the camera following the phone's compass (`src/heading.ts`, `deviceorientationabsolute`, Android/Chromium only; iOS needs a permission prompt, not done).
 - Ship drawn at 1:10 (camera, compass ring and wave pattern scaled with it) so walking looks like sailing; debug overlay "Scale" button cycles 1:1 / 1:3 / 1:10, remembered per device.
 - Islands fade in at 300 m out of horizon haze (scene fog matches the water's); camera sits lower so the horizon is below the HUD.
 - Dig radius 25 m, glow at exactly the dig radius (measured from the player, not the docked ship).

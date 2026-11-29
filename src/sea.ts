@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { createProps, islandGeometry, islandRadius } from './islands.ts';
+import { createProps, islandGeometry, islandRadius, merge, part } from './islands.ts';
 import { landmarkGeometry } from './landmarks.ts';
 import { DIG_RADIUS } from './rewards.ts';
 import { toMeters } from './location/geo.ts';
@@ -84,18 +83,37 @@ export function createSea(renderer: THREE.WebGLRenderer, loc: LocationService, m
     ship.userData.loaded = true;
   });
 
-  // Placeholder compass: a ring on the water around the ship with a triangle pointing north (-z). One draw call.
-  const arrow = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-2, 10, 0, 2, 10, 0, 0, 14, 0], 3));
-  const ring = new THREE.RingGeometry(9, 9.5, 48).toNonIndexed();
-  ring.deleteAttribute('normal'); // mergeGeometries needs matching attributes; unlit material needs position only
-  ring.deleteAttribute('uv');
-  const compass = new THREE.Mesh(
-    mergeGeometries([ring, arrow]).rotateX(-Math.PI / 2), // +y becomes -z, north
-    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, side: THREE.DoubleSide }),
-  );
-  compass.name = 'compass';
-  compass.position.y = 0.1; // just above the water
-  scene.add(compass);
+  // 3D compass at the bottom centre of the screen: a squat brass drum with a diamond needle floating above it.
+  // Drawn in its own little scene with a camera looking from the same angle as the main one, so it lies flat on the
+  // ocean (tilted more, to stay readable) and the needle points to the world's north (-z). Two draw calls.
+  const compassScene = new THREE.Scene();
+  compassScene.add(new THREE.HemisphereLight(0xffffff, 0x3a6ea5, 1.6));
+  const compassSun = new THREE.DirectionalLight(0xffffff, 2);
+  compassSun.position.set(3, 5, 2);
+  compassScene.add(compassSun);
+  const drumMaterial = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: ramp });
+  const drum = new THREE.Mesh(merge([
+    part(new THREE.CylinderGeometry(1, 1.05, 0.3, 32), 0xe8b84a, 0, 0, 0),
+    part(new THREE.CylinderGeometry(0.86, 0.86, 0.02, 32), 0xf4e4c1, 0, 0.16, 0),
+    part(new THREE.BoxGeometry(0.06, 0.02, 0.3), 0x5b3a1a, 0, 0.17, -0.7), // north tick
+  ]), drumMaterial);
+  drum.name = 'compass';
+  const needle = new THREE.Mesh(merge([
+    part(new THREE.ConeGeometry(0.16, 0.75, 4), 0xc0392b, 0, 0, -0.375, -Math.PI / 2), // north half, tip at -z
+    part(new THREE.ConeGeometry(0.16, 0.75, 4), 0xf4f4f4, 0, 0, 0.375, Math.PI / 2),
+  ]).scale(1, 0.5, 1), new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: ramp }));
+  needle.name = 'compass needle';
+  compassScene.add(drum, needle);
+  const compassCam = new THREE.PerspectiveCamera(30, 1, 0.1, 20);
+  const COMPASS_PX = () => Math.min(innerWidth * 0.42, 180); // CSS px square at the bottom centre
+  const COMPASS_BOTTOM = 40; // CSS px; clears the dev-only mock speed slider
+  const compassHit = Object.assign(document.createElement('button'), { id: 'compass-toggle' });
+  compassHit.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);background:none;border:none;padding:0;-webkit-tap-highlight-color:transparent';
+  let follow = true; // the camera looks where the phone faces (unless the player just dragged it)
+  const renderFollow = () => (compassHit.ariaLabel = compassHit.title = follow ? 'Compass: view follows where you face. Tap to free it.' : 'Compass: view is free. Tap to follow where you face.');
+  compassHit.onclick = () => ((follow = !follow), renderFollow());
+  renderFollow();
+  document.body.prepend(compassHit); // first in the page, so the HUD and debug overlay sit above it where they overlap
 
   // Map y is north; three.js z is -north.
   const props = createProps(scene, ramp);
@@ -145,7 +163,6 @@ export function createSea(renderer: THREE.WebGLRenderer, loc: LocationService, m
     const k = s / shipScale;
     shipScale = s;
     ship.scale.setScalar(s);
-    compass.scale.setScalar(s);
     glow.scale.set(Math.sqrt(s), 1, Math.sqrt(s)); // thinner, but still a landmark from the dig radius away
     waterMaterial.uniforms.uScale.value = s;
     camera.near = 0.5 * s;
@@ -163,7 +180,6 @@ export function createSea(renderer: THREE.WebGLRenderer, loc: LocationService, m
     controls.target.add(d);
     ship.position.copy(to);
     water.position.set(to.x, 0, to.z);
-    compass.position.set(to.x, 0.1, to.z);
   };
   let target: THREE.Vector3 | undefined;
   const player = new THREE.Vector3(); // undocked, for the glow: a docked ship can sit farther from the treasure than its player
@@ -179,6 +195,7 @@ export function createSea(renderer: THREE.WebGLRenderer, loc: LocationService, m
   const resize = () => {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
+    Object.assign(compassHit.style, { width: `${COMPASS_PX()}px`, height: `${COMPASS_PX()}px`, bottom: `${COMPASS_BOTTOM}px` });
   };
   addEventListener('resize', resize);
   resize();
@@ -195,11 +212,8 @@ export function createSea(renderer: THREE.WebGLRenderer, loc: LocationService, m
     },
     /** The phone's compass heading (degrees clockwise from north), when it has one. */
     deviceHeading: undefined as number | undefined,
-    /** True: the camera looks where the phone faces (unless the player just dragged it). */
-    followCompass: true,
-    /** Where the camera looks, degrees clockwise from north. */
-    get heading() {
-      return THREE.MathUtils.radToDeg(-controls.getAzimuthalAngle());
+    get followCompass() {
+      return follow;
     },
     /** The current journey's landmark models and treasure glow, at map positions (x east, y north). */
     setJourney(j?: { landmarks: { name: string; x: number; y: number }[]; treasure: { x: number; y: number } }) {
@@ -225,14 +239,31 @@ export function createSea(renderer: THREE.WebGLRenderer, loc: LocationService, m
       const g = treasure ? THREE.MathUtils.clamp((GLOW_RANGE + 2 - player.distanceTo(treasure)) / 2, 0, 1) : 0; // full strength by the dig radius
       glowMaterial.uniforms.uOpacity.value = g * (0.8 + Math.sin(t * 3) * 0.2); // gentle pulse
       glow.visible = g > 0;
-      if (this.followCompass && this.deviceHeading !== undefined && performance.now() - dragged > DRAG_PAUSE) {
+      if (follow && this.deviceHeading !== undefined && performance.now() - dragged > DRAG_PAUSE) {
         // Camera behind the ship looking along the heading: OrbitControls azimuth is minus the heading.
         const turn = -THREE.MathUtils.degToRad(this.deviceHeading) - controls.getAzimuthalAngle();
         const step = Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt / FOLLOW_HEADING));
         camera.position.sub(controls.target).applyAxisAngle(THREE.Object3D.DEFAULT_UP, step).add(controls.target);
       }
       controls.update();
+      renderer.info.reset(); // count both passes in the overlay's draw-call stat
       renderer.render(scene, camera);
+      // Compass pass, drawn over the sea without clearing it: same bearing as the main camera, but tilted 55° down so the face stays readable.
+      compassCam.position.setFromSphericalCoords(7, THREE.MathUtils.degToRad(35), controls.getAzimuthalAngle());
+      compassCam.lookAt(0, 0, 0);
+      needle.position.y = 0.55 + Math.sin(t * 2) * 0.05; // floats above the drum
+      drumMaterial.color.set(follow ? 0xffffff : 0x8a8a8a); // dimmed while the view is free
+      const px = COMPASS_PX();
+      const box: [number, number, number, number] = [(innerWidth - px) / 2, COMPASS_BOTTOM, px, px];
+      renderer.setViewport(...box);
+      renderer.setScissor(...box);
+      renderer.setScissorTest(true);
+      renderer.autoClear = false;
+      renderer.clearDepth();
+      renderer.render(compassScene, compassCam);
+      renderer.autoClear = true;
+      renderer.setScissorTest(false);
+      renderer.setViewport(0, 0, innerWidth, innerHeight);
     },
   };
 }

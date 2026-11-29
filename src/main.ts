@@ -19,6 +19,7 @@ const overlayFrame = createOverlay(locationService, homeMap);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.info.autoReset = false; // sea.update resets it, so stats cover the sea and compass passes together
 document.body.appendChild(renderer.domElement);
 const resize = () => renderer.setSize(window.innerWidth, window.innerHeight);
 window.addEventListener('resize', resize);
@@ -54,7 +55,6 @@ let last = 0;
 renderer.setAnimationLoop((now) => {
   if (now - last < FRAME - 1) return;
   sea.update(Math.min((now - last) / 1000, 0.1));
-  journeys.compass(sea.heading);
   last = now;
   shipChannel?.postMessage({ x: sea.ship.position.x, z: sea.ship.position.z });
   overlayFrame(`${renderer.info.render.calls} draw calls, ${renderer.info.render.triangles} tris`);
