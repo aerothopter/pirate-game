@@ -6,8 +6,8 @@ export const TOLERANCE = 20; // m; a leg is straight while every route point sta
 export const PACE = 0.75; // m per pace
 export const MIN_LEG = 20; // m; shorter legs merge into the next one
 export const SNAP = 50; // m; a waypoint (leg boundary) moves to the nearest intersection on the route within this distance
-export const MAX_LANDMARKS: Record<Tier, number> = { short: 1, medium: 2, long: 3 };
-export const LANDMARK_TURN = 60; // degrees; landmarks only where the route turns at least this much
+export const MAX_LANDMARKS: Record<Tier, number> = { short: 2, medium: 4, long: 6 };
+export const LANDMARK_TURN = 45; // degrees; landmarks only where the route turns at least this much
 export const COMPASS_POINTS: 8 | 16 = 8;
 const COMPASS_16 = [
   'north', 'north-northeast', 'northeast', 'east-northeast', 'east', 'east-southeast', 'southeast', 'south-southeast',
@@ -107,6 +107,14 @@ export const LANDMARKS: [string, string][] = [
   ['a red buoy', 'the red buoy'],
   ['a sandbar', 'the sandbar'],
   ['a lone stone pillar', 'the stone pillar'],
+  ['a giant clam', 'the giant clam'],
+  ['a sea serpent', 'the sea serpent'],
+  ['an old lighthouse', 'the lighthouse'],
+  ['the skull rock', 'the skull rock'],
+  ['a message in a bottle', 'the bottle'],
+  ['a sunken anchor', 'the anchor'],
+  ['a giant octopus', 'the octopus'],
+  ['a waterspout', 'the waterspout'],
 ];
 
 /**

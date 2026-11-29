@@ -3,8 +3,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Island } from './map/map.ts';
 import { mulberry32 } from './routing/journey.ts';
 
-export const ISLAND_RANGE = 150; // m; islands and landmarks show within this, fading out over the last FADE meters
-const FADE = 30;
+export const ISLAND_RANGE = 300; // m; islands and landmarks show within this, fading in over the last FADE meters near the horizon
+const FADE = 60;
 const DOCK_GAP = 5; // m; how far off an island's edge the docked ship sits
 
 /** A coloured, positioned piece of a low-poly model. Pieces merge into one geometry, so each model is one draw call. */

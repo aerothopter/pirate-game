@@ -60,15 +60,15 @@ test('addLandmarks: sharp turns at intersections only, capped per tier, seeded, 
   const all = pts.map(() => true);
   const names = (tier: 'short' | 'medium' | 'long', junction = all, seed = 7) =>
     addLandmarks(routeLegs(pts), pts, junction, tier, seed).map((l) => l.landmark?.[0]);
-  assert.equal(names('short').filter(Boolean).length, 1);
-  assert.equal(names('medium').filter(Boolean).length, 2);
+  assert.equal(names('short').filter(Boolean).length, 2);
+  assert.equal(names('medium').filter(Boolean).length, 4);
   const long = names('long');
-  assert.equal(long.filter(Boolean).length, 3);
-  assert.equal(new Set(long.filter(Boolean)).size, 3);
+  assert.equal(long.filter(Boolean).length, 5); // all 5 corners: the cap of 6 is more than there are
+  assert.equal(new Set(long.filter(Boolean)).size, 5);
   assert.equal(long.at(-1), undefined); // never at the treasure
   assert.deepEqual(names('long'), long); // seeded
   assert.equal(names('long', pts.map(() => false)).filter(Boolean).length, 0); // no intersections, no landmarks
-  // A straight-ish route (turns under 60 degrees) gets none.
+  // A straight-ish route (turns under 45 degrees) gets none.
   const gentle = [{ x: 0, y: 0 }, { x: 0, y: 100 }, { x: 50, y: 190 }, { x: 50, y: 290 }];
   assert.equal(addLandmarks(routeLegs(gentle), gentle, gentle.map(() => true), 'long', 1).filter((l) => l.landmark).length, 0);
 });

@@ -4,7 +4,7 @@ import { astar, dist, nearestNode, pathLength, type Graph } from './graph.ts';
 // Routing constants (prototype-plan.md "Route").
 export const TIERS = { short: 10, medium: 20, long: 30 } as const; // minutes
 export type Tier = keyof typeof TIERS;
-const WALK_SPEED = 1.3; // m/s
+const WALK_SPEED = 1.0; // m/s; effective pace while playing: 1.3 m/s walking, slowed by stops to check the phone
 const BAND = 0.15; // accepted length ± fraction
 const SNAP = 50; // m, max player-to-graph distance
 const T_MIN = 0.35, T_MAX = 0.7; // treasure straight-line distance, × L

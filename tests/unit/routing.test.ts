@@ -53,7 +53,7 @@ test('passesTreasureEarly: only the final approach may come within 50 m', () => 
 });
 
 const inBand = (j: Journey, tier: Tier) => {
-  const L = TIERS[tier] * 60 * 1.3;
+  const L = TIERS[tier] * 60 * 1.0; // WALK_SPEED in journey.ts
   assert.ok(Math.abs(j.length - L) <= 0.15 * L, `${tier} length ${j.length.toFixed(0)} vs ${L}`);
 };
 

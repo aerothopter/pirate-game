@@ -2,6 +2,18 @@
 
 Current state of the project, for whoever (human or AI) picks it up next. Update at the end of every session.
 
+## Playtest 2 updates (2026-11-29)
+
+Branch `claude/project-thread-eo9ful`, built on `claude/dig-rewards`. From the playtest feedback doc (Claude Doc "Playtest feedback and notes"):
+- Compass rose in the HUD on both views (`#compass`); tap toggles the camera following the phone's compass (`src/heading.ts`, `deviceorientationabsolute`, Android/Chromium only; iOS needs a permission prompt, not done).
+- Ship drawn at 1:10 (camera, compass ring and wave pattern scaled with it) so walking looks like sailing; debug overlay "Scale" button cycles 1:1 / 1:3 / 1:10, remembered per device.
+- Islands fade in at 300 m out of horizon haze (scene fog matches the water's); camera sits lower so the horizon is below the HUD.
+- Dig radius 25 m, glow at exactly the dig radius (measured from the player, not the docked ship).
+- Chest fanfare: lid opens, coin burst, gold count-up, three buzzes.
+- Giving up under 20% progress or 5 minutes pays nothing.
+- Walks ~25% shorter (1.0 m/s effective pace), landmarks at 45°+ turns, up to 2/4/6 per tier, 8 new landmark models (20 total).
+- Not done (not in design, need Zach's approval): background GPS, audio/TTS cues, steering the walk toward home, procedural islands as landmarks, pedometer steps, hints for gold.
+
 ## Status (2026-11-23)
 
 Pitch landed. Design doc and prototype plan written: `docs/design.md`, `docs/prototype-plan.md`. Prototype steps 1 to 6 and 8 merged (Zach chose islands before Android). Up for review, stacked in order: step 7 (Android shell, PR #9), step 9 (journey flow), step 10 (dig, rewards, give up). Routing tuning comes after Zach's first real walk.

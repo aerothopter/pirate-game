@@ -32,9 +32,9 @@ test('islands show near the ship, the ship docks at their edge, landmarks and tr
   const docked = await page.evaluate(() => Math.hypot(window.__sea.ship.position.x + 41, window.__sea.ship.position.z - 69));
   expect(docked).toBeGreaterThan(20); // at the edge, not in the middle
   expect(await page.evaluate(() => window.__sea.scene.getObjectByName('island 8_-7'))).toBeUndefined(); // 2.6 km away: not built
-  await page.evaluate(() => window.__sea.setJourney({ landmarks: [{ name: 'the whirlpool', x: -10, y: -40 }], treasure: { x: -30, y: -40 } }));
+  await page.evaluate(() => window.__sea.setJourney({ landmarks: [{ name: 'the whirlpool', x: -10, y: -40 }], treasure: { x: -31, y: -69 } })); // 10 m from the player
   await expect.poll(() => page.evaluate(() => window.__sea.scene.getObjectByName('the whirlpool')?.visible)).toBe(true);
-  await expect.poll(() => page.evaluate(() => window.__sea.scene.getObjectByName('treasure glow')?.visible)).toBe(true); // within 50 m
+  await expect.poll(() => page.evaluate(() => window.__sea.scene.getObjectByName('treasure glow')?.visible)).toBe(true); // within the 25 m dig radius
   await page.evaluate(() => window.__sea.setJourney({ landmarks: [], treasure: { x: 500, y: 500 } }));
   await expect.poll(() => page.evaluate(() => window.__sea.scene.getObjectByName('treasure glow')?.visible)).toBe(false); // far away
   await info.attach('island', { body: await page.screenshot(), contentType: 'image/png' });

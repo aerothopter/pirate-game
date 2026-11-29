@@ -7,7 +7,7 @@ import type { HomeMap } from './map/map.ts';
 import { currentLeg, journeyLegs, landmarkSpots } from './routing/directions.ts';
 import type { Graph } from './routing/graph.ts';
 import { planJourney, TIERS, type Journey, type Tier } from './routing/journey.ts';
-import { chestGold, consolationGold, DIG_RADIUS, pirateStash, progress, REPUTATION } from './rewards.ts';
+import { chestGold, consolationGold, DIG_RADIUS, MIN_MINUTES, MIN_PROGRESS, pirateStash, progress, REPUTATION } from './rewards.ts';
 import { GLOW_RANGE } from './sea.ts';
 
 /** What survives a restart: the journey itself, its straight-line start distance (for giving up) and whether it has glowed yet. */
@@ -15,6 +15,8 @@ export interface ActiveJourney {
   journey: Journey;
   startDist: number;
   glowed: boolean;
+  /** Date.now() at the start; older saves lack it. */
+  startedAt?: number;
   /** Node count of the map it was planned on; a re-baked map changes it. */
   mapNodes: number;
 }
@@ -30,6 +32,7 @@ const button = (label: string, onclick: () => void) => {
 };
 
 interface SeaHooks {
+  followCompass: boolean;
   setJourney(j?: { landmarks: { name: string; x: number; y: number }[]; treasure: { x: number; y: number } }): void;
 }
 
@@ -52,7 +55,22 @@ export async function createJourneyFlow(loc: LocationService, map: HomeMap, g: G
   purseEl.id = 'purse';
   const digBtn = button('Dig', dig);
   digBtn.style.background = '#e8b84a';
-  row2.append(purseEl, digBtn);
+  // Compass rose on both views: turns with the sea camera, north-up on the map. Tap: follow the phone's compass or not.
+  const rose = css(document.createElement('button'), 'width:48px;height:48px;padding:0;border-radius:50%;border:3px solid #5b3a1a;background:#f4e4c1;flex:none');
+  rose.id = 'compass';
+  rose.innerHTML = `<svg viewBox="-24 -24 48 48" width="100%" height="100%" style="display:block"><polygon points="0,-19 5,0 -5,0" fill="#c0392b"/><polygon points="0,19 5,0 -5,0" fill="#5b3a1a"/><text y="-8" font-size="9" font-weight="bold" fill="#fff" text-anchor="middle" dominant-baseline="central">N</text></svg>`;
+  const roseSvg = rose.firstElementChild as SVGElement;
+  const renderRose = () => {
+    rose.style.borderColor = sea.followCompass ? '#e8b84a' : '#5b3a1a';
+    rose.title = rose.ariaLabel = sea.followCompass ? 'Compass: camera follows where you face' : 'Compass: camera free';
+  };
+  rose.onclick = () => {
+    sea.followCompass = !sea.followCompass;
+    renderRose();
+    say(sea.followCompass ? 'The view turns with yer compass.' : 'The view stays put. Drag to look around.', 2500);
+  };
+  renderRose();
+  row2.append(purseEl, digBtn, rose);
   const popup = css(document.createElement('div'), 'position:fixed;left:24px;right:24px;top:30%;display:none;flex-direction:column;gap:12px;padding:20px;border:3px solid #5b3a1a;border-radius:14px;background:#f4e4c1;font:18px Georgia,serif;color:#3b2410;text-align:center;box-shadow:0 6px 24px #0008');
   popup.id = 'chest';
   const toast = css(document.createElement('div'), 'font:15px system-ui;color:#fff;text-align:center;text-shadow:0 1px 3px #000');
@@ -87,10 +105,47 @@ export async function createJourneyFlow(loc: LocationService, map: HomeMap, g: G
     purse.rep += rep;
     void Preferences.set({ key: PURSE_KEY, value: JSON.stringify(purse) });
     renderPurse();
-    popup.replaceChildren(Object.assign(document.createElement('div'), { textContent: text }), button('Aye!', () => (popup.style.display = 'none')));
+    popup.replaceChildren(...(gold ? fanfare(gold, rep > 0) : []), Object.assign(document.createElement('div'), { textContent: text }), button('Aye!', () => (popup.style.display = 'none')));
     popup.style.display = 'flex';
     show(undefined);
     void save();
+  }
+
+  // Chest fanfare: the lid flies open, coins burst out, the gold counts up, three heavy buzzes. Smaller for a consolation chest.
+  function fanfare(gold: number, full: boolean) {
+    const box = css(document.createElement('div'), 'position:relative;height:120px');
+    box.innerHTML = `<svg viewBox="-60 -50 120 100" height="120" style="overflow:visible">
+      <rect x="-40" y="-5" width="80" height="45" rx="6" fill="#8b5a2b" stroke="#3b2410" stroke-width="4"/>
+      <rect x="-8" y="2" width="16" height="16" rx="3" fill="#e8b84a" stroke="#3b2410" stroke-width="3"/>
+      <ellipse cx="0" cy="-5" rx="34" ry="8" fill="#ffd54a"/>
+      <g class="lid"><path d="M-40,-5 Q0,-40 40,-5 Z" fill="#a0692f" stroke="#3b2410" stroke-width="4"/></g></svg>`;
+    const amount = css(document.createElement('div'), `font:bold ${full ? 34 : 26}px Georgia,serif;color:#b8860b`);
+    amount.id = 'chest-gold';
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const lid = box.querySelector<SVGGElement>('.lid')!;
+    lid.style.transformOrigin = '40px -5px';
+    lid.style.transformBox = 'view-box';
+    if (still) amount.textContent = `+${gold.toLocaleString('en-US')} gold`;
+    else {
+      lid.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(10deg)', offset: 0.2 }, { transform: 'rotate(0)', offset: 0.35 }, { transform: 'rotate(75deg)' }], { duration: 700, easing: 'ease-out', fill: 'forwards' });
+      popup.animate([{ transform: 'scale(0.6)' }, { transform: 'scale(1.08)' }, { transform: 'scale(1)' }], { duration: 450, easing: 'ease-out' });
+      for (let i = 0; i < (full ? 28 : 10); i++) {
+        const coin = css(document.createElement('div'), 'position:absolute;left:50%;top:45%;width:16px;height:16px;margin:-8px;border-radius:50%;background:#ffd54a;border:2px solid #b8860b;pointer-events:none');
+        box.append(coin);
+        const [dx, dy] = [(Math.random() - 0.5) * 300, -80 - Math.random() * 160];
+        coin.animate([{ transform: 'translate(0,0)', opacity: 1 }, { transform: `translate(${dx * 0.6}px,${dy}px)`, opacity: 1, offset: 0.45 }, { transform: `translate(${dx}px,${dy + 260}px)`, opacity: 0 }],
+          { duration: 1300 + Math.random() * 500, delay: 300 + Math.random() * 300, easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'both' });
+      }
+      const t0 = performance.now();
+      const count = (now: number) => {
+        const k = Math.min(1, (now - t0 - 300) / 1200);
+        amount.textContent = `+${Math.round(gold * Math.max(0, k) ** 0.5).toLocaleString('en-US')} gold`;
+        if (k < 1) requestAnimationFrame(count);
+      };
+      requestAnimationFrame(count);
+    }
+    for (const ms of full ? [0, 180, 360] : [0]) setTimeout(() => void Haptics.impact({ style: ImpactStyle.Heavy }).catch(() => {}), ms);
+    return [box, amount];
   }
 
   function dig() {
@@ -100,7 +155,6 @@ export async function createJourneyFlow(loc: LocationService, map: HomeMap, g: G
     if (!p || !active || !end || Math.hypot(end.x - p.x, end.y - p.y) > DIG_RADIUS) return say('Nothing here but sand, matey.');
     const tier = active.journey.tier;
     const gold = chestGold(tier, Math.random);
-    void Haptics.impact({ style: ImpactStyle.Heavy }).catch(() => {});
     award(gold, REPUTATION[tier], `You dug up ${gold.toLocaleString('en-US')} gold from ${pirateStash(Math.random)}! +${REPUTATION[tier]} reputation.`);
   }
 
@@ -151,7 +205,7 @@ export async function createJourneyFlow(loc: LocationService, map: HomeMap, g: G
     if (!j) return say('No course found from here. Try another length.');
     lastSpot = j.spot;
     void Preferences.set({ key: LAST_SPOT_KEY, value: String(j.spot) });
-    show({ journey: j, startDist: Math.hypot(g.x[j.spot] - p.x, g.y[j.spot] - p.y), glowed: false, mapNodes: map.nodes.length });
+    show({ journey: j, startDist: Math.hypot(g.x[j.spot] - p.x, g.y[j.spot] - p.y), glowed: false, mapNodes: map.nodes.length, startedAt: Date.now() });
     void save();
     mapOpen = true; // open on the directions first
     renderHud();
@@ -167,8 +221,11 @@ export async function createJourneyFlow(loc: LocationService, map: HomeMap, g: G
     }
     const p = here(), end = route!.pts.at(-1)!;
     const share = progress(active.startDist, p ? Math.hypot(end.x - p.x, end.y - p.y) : Infinity);
-    const gold = consolationGold(active.journey.tier, share, Math.random);
-    award(gold, 0, `You dug where you stand and hauled up a small chest from the sea floor: ${gold.toLocaleString('en-US')} gold. (${Math.round(share * 100)}% of the way there.)`);
+    const minutes = (Date.now() - (active.startedAt ?? 0)) / 60000;
+    const gold = consolationGold(active.journey.tier, share, minutes, Math.random);
+    const pct = `(${Math.round(share * 100)}% of the way there.)`;
+    award(gold, 0, gold ? `You dug where you stand and hauled up a small chest from the sea floor: ${gold.toLocaleString('en-US')} gold. ${pct}`
+      : `Ye barely left port, matey: nothing down there but sand. Walk at least ${MIN_MINUTES} minutes and ${MIN_PROGRESS * 100}% of the way for a chest. ${pct}`);
   }
 
   function onFix(fix?: Fix) {
@@ -188,7 +245,7 @@ export async function createJourneyFlow(loc: LocationService, map: HomeMap, g: G
       active.glowed = true;
       void save();
       void Haptics.impact({ style: ImpactStyle.Heavy }).catch(() => {}); // no vibration motor on desktop
-      say('The treasure glows! Dig nearby.');
+      say('The treasure glows! Dig here.');
     }
     renderMap();
   }
@@ -209,5 +266,9 @@ export async function createJourneyFlow(loc: LocationService, map: HomeMap, g: G
     },
     start,
     giveUp,
+    /** Each frame: point the compass rose. `seaHeading` is where the sea camera looks, degrees clockwise from north. */
+    compass(seaHeading: number) {
+      roseSvg.style.transform = `rotate(${mapOpen && active ? 0 : -seaHeading}deg)`;
+    },
   };
 }
