@@ -2,7 +2,8 @@ import { installErrorLog } from './debug/error-log.ts';
 import * as THREE from 'three';
 import { createLocationService } from './location/location-service.ts';
 import { createOverlay } from './debug/overlay.ts';
-import { loadMap } from './map/map.ts';
+import { loadBakedMap, loadLiveMap } from './map/map.ts';
+import { MockSource } from './location/mock-source.ts';
 import { createSea, SHIP_SCALES } from './sea.ts';
 import { watchHeading } from './heading.ts';
 import { createJourneyFlow } from './journey-flow.ts';
@@ -12,7 +13,8 @@ installErrorLog();
 
 export const locationService = createLocationService();
 locationService.start();
-export const homeMap = loadMap();
+// The mock (desk playtests, Playwright) plays on the baked test map; real GPS (phone, ?gps) downloads the map where you are.
+export const homeMap = locationService.source instanceof MockSource ? loadBakedMap() : loadLiveMap(locationService);
 
 // shortcut: overlay ships in every build during the prototype (crash logs matter on the phone); gate it before a store release.
 const overlayFrame = createOverlay(locationService, homeMap);
