@@ -2,6 +2,10 @@
 
 Current state of the project, for whoever (human or AI) picks it up next. Update at the end of every session.
 
+## Live updates (2026-12-05)
+
+Branch `claude/project-thread-f2p22i`, on `claude/dig-rewards`. The phone app updates its web code without a reinstall: `src/live-update.ts` (Capgo updater plugin `@capgo/capacitor-updater` in manual mode, no Capgo account or stats) checks `latest.json` on GitHub Pages at launch and on resume, downloads the zip and reloads. `.github/workflows/live-update.yml` publishes on every push to `main`. Only installs bundles whose `native` matches the app's `versionName`; bump `versionCode` and `versionName` in `android/app/build.gradle` (now 2) whenever native code or plugins change. Details in docs/android.md. Open: Pages must be enabled (Settings > Pages > Source: GitHub Actions); on a private repo that needs GitHub Pro, otherwise publish bundles from a public repo instead. iOS not covered yet.
+
 ## Playtest 2 updates (2026-11-29)
 
 Branch `claude/project-thread-eo9ful`, built on `claude/dig-rewards`. From the playtest feedback doc (Claude Doc "Playtest feedback and notes"):

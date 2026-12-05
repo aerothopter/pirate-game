@@ -1,4 +1,5 @@
 import { installErrorLog } from './debug/error-log.ts';
+import { BUNDLE_VERSION } from './live-update.ts'; // early, so a bundle that breaks later still gets the next fix
 import * as THREE from 'three';
 import { createLocationService } from './location/location-service.ts';
 import { createOverlay } from './debug/overlay.ts';
@@ -43,7 +44,7 @@ const scaleBtn = Object.assign(document.createElement('button'), {
   },
 });
 scaleBtn.style.cssText = 'font:12px monospace;margin:2px 0 0 4px';
-document.getElementById('debug-overlay')!.append(scaleBtn);
+document.getElementById('debug-overlay')!.append(scaleBtn, Object.assign(document.createElement('div'), { textContent: `Build ${BUNDLE_VERSION}` }));
 
 const journeys = await createJourneyFlow(locationService, await homeMap, buildGraph(await homeMap), sea);
 if (import.meta.env.DEV) Object.assign(window, { __sea: Object.assign(sea, { renderer }), __journey: journeys }); // for Playwright and the console

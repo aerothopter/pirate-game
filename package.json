@@ -19,6 +19,7 @@
     "@capacitor/haptics": "^8.0.2",
     "@capacitor/ios": "^8.6.3",
     "@capacitor/preferences": "^8.0.1",
+    "@capgo/capacitor-updater": "8.54.2",
     "three": "^0.187.0"
   },
   "devDependencies": {

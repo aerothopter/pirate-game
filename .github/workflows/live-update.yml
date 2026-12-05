@@ -1,0 +1,44 @@
+# Publishes the web bundle for live updates (src/live-update.ts): every push to main puts
+# bundle-<version>.zip and latest.json on GitHub Pages; the phone app picks it up on its next launch or resume.
+name: Live update
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # "Run workflow" button: publish any branch to the phone
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}latest.json
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: echo "VITE_BUNDLE_VERSION=${{ github.run_number }}-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+      - run: npm run build
+      - name: Package bundle
+        run: |
+          mkdir site
+          (cd dist && zip -qr "../site/bundle-$VITE_BUNDLE_VERSION.zip" .)
+          native=$(sed -n 's/.*versionName "\([^"]*\)".*/\1/p' android/app/build.gradle)
+          echo "{\"version\":\"$VITE_BUNDLE_VERSION\",\"url\":\"bundle-$VITE_BUNDLE_VERSION.zip\",\"native\":\"$native\"}" | tee site/latest.json
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v5
