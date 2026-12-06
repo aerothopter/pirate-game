@@ -218,7 +218,7 @@ export async function createJourneyFlow(loc: LocationService, map: HomeMap, g: G
     if (loc.last!.accuracy > LOST_SIGNAL) return say('The signal is too weak to chart a course.');
     const seed = (Math.random() * 2 ** 31) | 0;
     const j = tier === 'home' ? planHomeJourney(g, p, toMeters(map.origin, home!), seed) : planJourney(g, map.islands, p, tier, seed, Number.isNaN(lastSpot) ? undefined : lastSpot);
-    if (j === 'uncharted') return say('Uncharted waters! Journeys only start near the baked map area.');
+    if (j === 'uncharted') return say("Uncharted waters! Ye've sailed off the chart; restart the game to chart these waters.");
     if (j === 'home') return say("Ye're already home, matey.");
     if (!j) return say(tier === 'home' ? 'No course home found from here.' : 'No course found from here. Try another length.');
     if (tier === 'home') {

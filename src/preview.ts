@@ -1,10 +1,10 @@
 // Dev-only route preview: streets, islands, a journey, its compass legs and directions, with a live tolerance slider.
-import { loadMap } from './map/map.ts';
+import { loadBakedMap } from './map/map.ts';
 import { journeyLegs } from './routing/directions.ts';
 import { buildGraph } from './routing/graph.ts';
 import { planJourney, TREASURE_CLEARANCE, type Journey, type Tier } from './routing/journey.ts';
 
-const map = await loadMap();
+const map = await loadBakedMap();
 const g = buildGraph(map);
 const svg = document.getElementById('map')!;
 const info = document.getElementById('info')!;

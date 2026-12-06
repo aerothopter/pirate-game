@@ -44,7 +44,7 @@ Endless; no win state. Long-term hooks are upgrades and cosmetics (Later).
 
 ### 4.1 Position and scale
 
-- The ship sits at the player's real position, 1:1. **1 world unit = 1 real meter [default]**, in a flat local frame (east/north meters) centred on the baked map's origin. At 3 km the flat-earth error is negligible.
+- The ship sits at the player's real position, 1:1. **1 world unit = 1 real meter [default]**, in a flat local frame (east/north meters) centred on the map's origin (where the game started). At 3 km the flat-earth error is negligible.
 - **The ship is drawn at 1:10** (with the camera and wave pattern scaled to match) so walking pace reads as sailing (playtest 2026-11-28: the ship looked far too slow). Islands keep their size, so they loom large; landmarks shrink by √(ship scale). A debug-overlay button cycles 1:1 / 1:3 / 1:10 for playtests.
 - The ship glides toward the player's latest GPS fix (smoothing out GPS jitter) and turns gradually, about 45° a second, to face where it's sailing. Within 2 m of the fix it holds its heading.
 - **Islands appear within 300 m** of the player, fading in out of the haze on the horizon. All distances in this doc are tunable constants in one file.
@@ -84,7 +84,7 @@ All offline, on the device. No Google Maps or OSM API calls at runtime. Full alg
 
 - **Bad signal:** the ship follows as best it can. Above **30 m** reported accuracy a "weak signal" flag shows; above **50 m** the game pauses and digging is disabled **[default]**.
 - **Indoors:** fine if the signal is good.
-- **Outside the baked area** (prototype only): "Uncharted waters" message; journeys can't start.
+- **Outside the downloaded area** (prototype only): "Uncharted waters" message; journeys can't start until the game restarts there.
 - **Driving speed, spoofing, safety warnings:** not handled now.
 - **Background GPS (testing, Zach 2026-11-29):** on the phone, location keeps updating with the app in the background or the screen off (`@capacitor-community/background-geolocation`; on Android a foreground service with a persistent "Pirate Game is following your walk" notification). Rendering still stops while backgrounded, so the battery cost is GPS only. The "you're close" push notification is still Later.
 
@@ -137,7 +137,7 @@ No third-party SDK in the prototype. Instead: a global error and unhandled-promi
 
 ## 6. Data and tech notes
 
-- **Map data:** OSM streets, paths and POIs for **3 km around 32.7678, -117.093**, baked by a dev-time script into a compact file in the app. Roads count as walkable unless tagged foot=no; separately mapped sidewalks and crossings are left out so a street is one line. OSM data is ODbL, so the app shows "© OpenStreetMap contributors" in its credits.
+- **Map data (Zach, 2026-12-05):** OSM streets, paths and POIs for **3 km around where the game starts**, downloaded from the Overpass API on startup and processed on the phone; the last area is cached and reused when the game starts within 1 km of it. If the download fails the game says why and offers Retry. Dev desk play with the mock location and the tests use a map baked around 32.7678, -117.093 by a dev-time script. Roads count as walkable unless tagged foot=no; separately mapped sidewalks and crossings are left out so a street is one line. OSM data is ODbL, so the app shows "© OpenStreetMap contributors" in its credits.
 - **Location:** one location service with swappable sources (CLAUDE.md rule 1): Capacitor Geolocation on device, browser geolocation in dev, and a mock source for desk play and tests (WASD/arrow keys with a walking-speed slider; scripted paths for Playwright).
 - **Dev build extras:** debug overlay with FPS, coordinates, GPS accuracy, speed, teleport buttons, error log. A dev-only route preview that draws the street graph, the route and its compass legs, for tuning the tolerance.
 - **Tests:** unit tests for logic (distances, routing, legs, rewards) and Playwright screenshot tests with mocked location. CI on GitHub Actions is Later.
