@@ -27,3 +27,15 @@ allprojects {
 task clean(type: Delete) {
     delete rootProject.buildDir
 }
+
+// Capacitor's geolocation plugin pins a Java 21 toolchain; build it with the JDK Gradle runs on
+// (Android Studio's bundled one) instead. It still targets Java 21 bytecode, like every other module.
+subprojects {
+    afterEvaluate {
+        if (extensions.findByName('kotlin')) {
+            kotlin.jvmToolchain(JavaVersion.current().majorVersion as int)
+            def target = kotlin.compilerOptions.jvmTarget
+            target.set(target.get().class.JVM_21)
+        }
+    }
+}

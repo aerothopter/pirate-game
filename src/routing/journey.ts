@@ -4,7 +4,7 @@ import { astar, dist, nearestNode, pathLength, type Graph } from './graph.ts';
 // Routing constants (prototype-plan.md "Route").
 export const TIERS = { short: 10, medium: 20, long: 30 } as const; // minutes
 export type Tier = keyof typeof TIERS;
-const WALK_SPEED = 1.3; // m/s
+const WALK_SPEED = 1.0; // m/s; effective pace while playing: 1.3 m/s walking, slowed by stops to check the phone
 const BAND = 0.15; // accepted length ± fraction
 const SNAP = 50; // m, max player-to-graph distance
 const T_MIN = 0.35, T_MAX = 0.7; // treasure straight-line distance, × L
@@ -138,4 +138,22 @@ export function planJourney(
     if (path && inBand(pathLength(g, path)) && !doublesBack(g, path) && !passesTreasureEarly(g, path)) return make(spot, island, path);
   }
   return null;
+}
+
+export const HOME_MIN = 50; // m; closer than this to home there's nothing to walk
+
+/**
+ * The walk home (design 5.6): the plain shortest route from the player to the street nearest home, treasure at the end.
+ * Tier (reward) by length, using the same minutes-at-WALK_SPEED scale as journeys. 'uncharted' if either end is off the map,
+ * 'home' if already there, null if no route.
+ */
+export function planHomeJourney(g: Graph, player: { x: number; y: number }, home: { x: number; y: number }, seed: number): Journey | 'uncharted' | 'home' | null {
+  const [a, b] = [nearestNode(g, player.x, player.y), nearestNode(g, home.x, home.y)];
+  if (a.d > SNAP || b.d > SNAP) return 'uncharted';
+  if (dist(g, a.node, b.node) < HOME_MIN) return 'home';
+  const path = astar(g, a.node, b.node);
+  if (!path) return null;
+  const length = pathLength(g, path);
+  const tier = (Object.keys(TIERS) as Tier[]).find((t) => length <= TIERS[t] * 60 * WALK_SPEED * (1 + BAND)) ?? 'long';
+  return { seed, tier, start: a.node, spot: b.node, path, length };
 }
