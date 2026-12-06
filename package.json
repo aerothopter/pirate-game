@@ -15,7 +15,9 @@
     "@capacitor/android": "^8.6.2",
     "@capacitor/core": "^8.6.2",
     "@capacitor/geolocation": "^8.2.5",
+    "@capacitor/haptics": "^8.0.2",
     "@capacitor/ios": "^8.6.2",
+    "@capacitor/preferences": "^8.0.1",
     "three": "^0.187.0"
   },
   "devDependencies": {

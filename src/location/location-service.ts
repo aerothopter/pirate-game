@@ -3,6 +3,9 @@ import { Geolocation } from '@capacitor/geolocation';
 import { MockSource } from './mock-source.ts';
 import { attachMockControls } from './mock-controls.ts';
 
+export const WEAK_SIGNAL = 30; // m reported accuracy; above this the HUD flags a weak signal
+export const LOST_SIGNAL = 50; // m; above this the game pauses: the ship holds and digging is off
+
 export interface Fix {
   lat: number;
   lon: number;

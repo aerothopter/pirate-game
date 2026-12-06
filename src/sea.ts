@@ -6,13 +6,13 @@ import { createProps, islandGeometry, islandRadius } from './islands.ts';
 import { landmarkGeometry } from './landmarks.ts';
 import { toMeters } from './location/geo.ts';
 import type { HomeMap } from './map/map.ts';
-import type { LocationService } from './location/location-service.ts';
+import { LOST_SIGNAL, type LocationService } from './location/location-service.ts';
 
 const SKY = 0x9fd8f5;
 const FOLLOW = 1.5; // s; time constant the ship glides toward the latest fix with, which also soaks up GPS jitter
 const TURN_RATE = 0.8; // rad/s max (~45°/s): ships don't turn on a dime
 const TURN_MIN = 2; // m; closer than this the ship holds its heading, so noise near a standing player doesn't spin it
-const GLOW_RANGE = 50; // m; the treasure's column of golden light shows within this, fading in over the last 10 m
+export const GLOW_RANGE = 50; // m; the treasure's column of golden light shows within this, fading in over the last 10 m
 const SNAP = 50; // m; a jump this big (teleport, GPS reacquired) moves the ship instantly
 const WATER_SIZE = 600; // m; the plane follows the ship, the pattern stays put in world space
 
@@ -140,6 +140,7 @@ export function createSea(renderer: THREE.WebGLRenderer, loc: LocationService, m
   };
   let target: THREE.Vector3 | undefined;
   loc.subscribe((fix) => {
+    if (fix.accuracy > LOST_SIGNAL) return; // too vague to trust: the ship holds still (design 4.5)
     const m = toMeters(map.origin, fix);
     const at = props.dock(new THREE.Vector3(m.x, 0, -m.y)); // three.js: x east, -z north
     if (!target || at.distanceTo(ship.position) > SNAP) moveShip(at);
@@ -160,10 +161,10 @@ export function createSea(renderer: THREE.WebGLRenderer, loc: LocationService, m
     ship,
     props,
     /** The current journey's landmark models and treasure glow, at map positions (x east, y north). */
-    setJourney(j: { landmarks: { name: string; x: number; y: number }[]; treasure: { x: number; y: number } }) {
-      props.set([...props.list.slice(0, islandCount), ...j.landmarks.map((l) => ({ name: l.name, x: l.x, z: -l.y, dock: 0, build: () => landmarkGeometry(l.name) }))]);
-      treasure = new THREE.Vector3(j.treasure.x, 0, -j.treasure.y);
-      glow.position.copy(treasure);
+    setJourney(j?: { landmarks: { name: string; x: number; y: number }[]; treasure: { x: number; y: number } }) {
+      props.set([...props.list.slice(0, islandCount), ...(j?.landmarks ?? []).map((l) => ({ name: l.name, x: l.x, z: -l.y, dock: 0, build: () => landmarkGeometry(l.name) }))]);
+      treasure = j && new THREE.Vector3(j.treasure.x, 0, -j.treasure.y);
+      if (treasure) glow.position.copy(treasure);
     },
     update(dt: number) {
       t += dt;

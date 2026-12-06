@@ -4,6 +4,8 @@ import { createLocationService } from './location/location-service.ts';
 import { createOverlay } from './debug/overlay.ts';
 import { loadMap } from './map/map.ts';
 import { createSea } from './sea.ts';
+import { createJourneyFlow } from './journey-flow.ts';
+import { buildGraph } from './routing/graph.ts';
 
 installErrorLog();
 
@@ -22,11 +24,11 @@ window.addEventListener('resize', resize);
 resize();
 
 const sea = createSea(renderer, locationService, await homeMap);
-if (import.meta.env.DEV) (window as unknown as { __sea: unknown }).__sea = { ...sea, renderer }; // for Playwright and the console
+const journeys = await createJourneyFlow(locationService, await homeMap, buildGraph(await homeMap), sea);
+if (import.meta.env.DEV) Object.assign(window, { __sea: { ...sea, renderer }, __journey: journeys }); // for Playwright and the console
 
 // Render at most 30 fps (battery and heat while walking).
 const shipChannel = import.meta.env.DEV ? new BroadcastChannel('ship') : undefined; // preview.html draws the live ship from this
-if (shipChannel) new BroadcastChannel('journey').onmessage = (e) => sea.setJourney(e.data); // preview.html sends its journey's landmarks and treasure
 const FRAME = 1000 / 30;
 let last = 0;
 renderer.setAnimationLoop((now) => {

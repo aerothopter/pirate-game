@@ -1,6 +1,6 @@
 // Dev-only route preview: streets, islands, a journey, its compass legs and directions, with a live tolerance slider.
 import { loadMap } from './map/map.ts';
-import { addLandmarks, directionsText, landmarkSpots, routeLegs } from './routing/directions.ts';
+import { journeyLegs } from './routing/directions.ts';
 import { buildGraph } from './routing/graph.ts';
 import { planJourney, TREASURE_CLEARANCE, type Journey, type Tier } from './routing/journey.ts';
 
@@ -34,7 +34,6 @@ new BroadcastChannel('ship').onmessage = (e: MessageEvent<{ x: number; z: number
 };
 svg.innerHTML = base;
 svg.append(ship);
-const journeyChannel = new BroadcastChannel('journey');
 svg.setAttribute('viewBox', '-1500 -1500 3000 3000');
 
 let last: number | undefined;
@@ -58,11 +57,8 @@ function draw() {
   document.getElementById('tolv')!.textContent = `${tol.value} m`;
   document.getElementById('snapv')!.textContent = `${snap.value} m`;
   if (!j) return;
-  const pts = j.path.map((n) => ({ x: g.x[n], y: g.y[n] }));
-  const junction = j.path.map((n) => g.adj[n].length >= 6); // 3+ streets meet
-  const legs = addLandmarks(routeLegs(pts, Number(tol.value), junction, Number(snap.value), points.checked ? 16 : 8), pts, junction, j.tier, j.seed);
-  journeyChannel.postMessage({ landmarks: landmarkSpots(legs, pts), treasure: pts.at(-1) }); // the game tab shows them
-  dirs.innerHTML = directionsText(legs).map((t) => `<li>${t}</li>`).join('');
+  const { pts, legs, lines } = journeyLegs(g, j, Number(tol.value), Number(snap.value), points.checked ? 16 : 8);
+  dirs.innerHTML = lines.map((t) => `<li>${t}</li>`).join('');
   const legLines = legs
     .map((l, i) => {
       const [a, b] = [pts[l.from], pts[l.to]];
