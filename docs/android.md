@@ -46,3 +46,18 @@ On a device the app uses real GPS. In the emulator, that GPS is whatever you tel
 - **Web console (`chrome://inspect`):** while the app runs, open `chrome://inspect` in desktop Chrome. The app's WebView appears under the emulator or phone. Click *inspect* to get the full DevTools for the game: console, network and performance. This works for debug builds, which is what ▶ makes.
 - **On-screen log:** the debug overlay's *Errors* button shows errors caught in the app, with a copy button, even without a PC.
 - **Logcat:** Android Studio's *Logcat* tab (bottom bar) shows native logs. Filter by `package:mine` to see only this app. Capacitor and plugin messages show here, for example location permission problems.
+
+## Live updates (no reinstall)
+
+The app updates its own web code (everything in `src/`, `public/`) over the internet, so small changes reach the phone without a cable.
+
+- Every push to `main` runs the *Live update* GitHub Action (`.github/workflows/live-update.yml`). It builds the game and puts `bundle-<version>.zip` and `latest.json` on GitHub Pages: https://aerothopter.github.io/pirate-game/latest.json
+- The app checks that file when it starts and each time you switch back to it. If there's a newer build, it downloads it (about 0.4 MB) and reloads, which takes a second or two. A journey in progress is saved and comes back.
+- The debug overlay shows `Build <run>-<commit>` so you can see which build you're on. A cable build shows `Build dev` until the first update.
+- If a new build crashes on start, the app goes back to the last build that worked, and won't try that build again.
+
+**When you still need a cable (or wireless ADB) install:** when native code changes, such as a new Capacitor plugin or anything in `android/`. That change must bump both `versionCode` and `versionName` in `android/app/build.gradle`. The app only takes live updates built for its own `versionName`, so an old app simply waits for the reinstall instead of crashing.
+
+Note: installing over the cable with the *same* `versionCode` keeps running the last live update, not your local build. For testing local changes, use `npm run dev` in Chrome, or bump `versionCode`.
+
+One-time setup: in the repo on GitHub, *Settings > Pages > Build and deployment > Source*: **GitHub Actions**.
