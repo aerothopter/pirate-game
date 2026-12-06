@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Pirate Game</string>
+    <string name="title_activity_main">Pirate Game</string>
+    <string name="package_name">com.aerothopter.pirategame</string>
+    <string name="custom_url_scheme">com.aerothopter.pirategame</string>
+</resources>
