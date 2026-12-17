@@ -16,8 +16,10 @@ const overpass = {
 };
 
 test('downloads the map where the player is, with Retry after a failure, and caches it', async ({ page }) => {
+  // The main server refuses outright (seen as a network error); the mirror is busy once, then answers.
   let calls = 0;
-  await page.route('https://overpass-api.de/**', (r) => (++calls === 1 ? r.fulfill({ status: 504 }) : r.fulfill({ json: overpass })));
+  await page.route('https://overpass-api.de/**', (r) => r.abort('failed'));
+  await page.route('https://overpass.private.coffee/**', (r) => (++calls === 1 ? r.fulfill({ status: 504 }) : r.fulfill({ json: overpass })));
   await page.goto('/?gps');
   await expect(page.locator('#map-status')).toContainText('the OSM server is busy');
   await expect(page.locator('#map-status')).toContainText('© OpenStreetMap contributors');

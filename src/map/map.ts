@@ -23,7 +23,9 @@ export interface HomeMap {
   islands: Island[];
 }
 
-const OVERPASS_URL = 'https://overpass-api.de/api/interpreter';
+// Tried in order. overpass-api.de is often overloaded or rejecting requests (2026); a refused or busy answer comes
+// without CORS headers, so the WebView sees it as a network error. The second server is a public mirror.
+const OVERPASS_URLS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
 const CACHE_KEY = 'map-v1'; // bump when build.ts output changes, so phones drop maps built the old way
 const REUSE = 1000; // m: the cached map is reused while the game starts within this of its centre
 const FIX_ACCURACY = 100; // m: a rougher first fix would put the map's centre in the wrong place
@@ -61,9 +63,19 @@ export async function loadLiveMap(loc: LocationService): Promise<HomeMap> {
     try {
       const origin = { lat: fix.lat, lon: fix.lon };
       // shortcut: browsers can't set User-Agent, so Overpass sees the WebView's; one query per new area keeps us well inside its usage policy.
-      const res = await fetch(OVERPASS_URL, { method: 'POST', body: new URLSearchParams({ data: overpassQuery(origin) }), signal: AbortSignal.timeout(180_000) });
-      if (!res.ok) throw new Error(res.status === 429 || res.status === 504 ? 'the OSM server is busy' : `OSM server error ${res.status}`);
-      const els: El[] = (await res.json()).elements;
+      let els: El[] | undefined;
+      for (const [i, url] of OVERPASS_URLS.entries()) {
+        try {
+          const res = await fetch(url, { method: 'POST', body: new URLSearchParams({ data: overpassQuery(origin) }), signal: AbortSignal.timeout(180_000) });
+          if (!res.ok) throw new Error(res.status === 429 || res.status === 504 ? 'the OSM server is busy' : `OSM server error ${res.status}`);
+          els = (await res.json()).elements;
+          break;
+        } catch (e) {
+          console.error('map download failed', url, e);
+          if (i === OVERPASS_URLS.length - 1) throw e;
+        }
+      }
+      if (!els) throw new Error('no OSM server answered'); // unreachable; keeps TypeScript happy
       const { dropped: _, ...built } = buildMap(els, origin);
       if (built.nodes.length < 2) throw new Error(`no walkable streets within ${RADIUS / 1000} km`);
       try {
@@ -73,8 +85,8 @@ export async function loadLiveMap(loc: LocationService): Promise<HomeMap> {
       }
       return box.remove(), built;
     } catch (e) {
-      const why = e instanceof Error && e.name === 'TimeoutError' ? 'the OSM server took too long' : e instanceof TypeError ? 'no connection' : String((e as Error).message ?? e);
-      console.error('map download failed', e);
+      // A fetch TypeError is any failure to get an answer: offline, or a server that refused us (blocked by CORS).
+      const why = e instanceof Error && e.name === 'TimeoutError' ? 'the OSM servers took too long' : e instanceof TypeError ? (navigator.onLine ? 'the OSM servers refused or dropped the request' : 'no connection') : String((e as Error).message ?? e);
       say(`Couldn't chart these waters: ${why}.<br><button style="font:bold 16px system-ui;margin-top:10px;padding:8px 16px;border:2px solid #5b3a1a;border-radius:10px;background:#e8b84a;color:#3b2410">Retry</button>`);
       await new Promise((res) => (box.querySelector('button')!.onclick = res));
     }

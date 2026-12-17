@@ -2,6 +2,10 @@
 
 Current state of the project, for whoever (human or AI) picks it up next. Update at the end of every session.
 
+## Map download fallback (2026-12-17)
+
+Zach got "Couldn't chart these waters: no connection" on WiFi. Any fetch TypeError was labelled "no connection", but overpass-api.de has been rejecting or dropping requests in 2026 (406 bans, 504 overload), and those answers carry no CORS headers, so the WebView reports them as network errors. `src/map/map.ts` now tries `overpass.private.coffee` when overpass-api.de fails, and only says "no connection" when `navigator.onLine` is false. Open: if both servers stay unreliable, host our own Overpass or a small proxy that sets a User-Agent.
+
 ## Live updates (2026-12-05)
 
 Branch `claude/project-thread-f2p22i`, on `claude/dig-rewards`. The phone app updates its web code without a reinstall: `src/live-update.ts` (Capgo updater plugin `@capgo/capacitor-updater` in manual mode, no Capgo account or stats) checks `latest.json` on GitHub Pages at launch and on resume, downloads the zip and reloads. `.github/workflows/live-update.yml` publishes on every push to `main`. Only installs bundles whose `native` matches the app's `versionName`; bump `versionCode` and `versionName` in `android/app/build.gradle` (now 2) whenever native code or plugins change. Details in docs/android.md. Open: Pages must be enabled (Settings > Pages > Source: GitHub Actions); on a private repo that needs GitHub Pro, otherwise publish bundles from a public repo instead. iOS not covered yet.
